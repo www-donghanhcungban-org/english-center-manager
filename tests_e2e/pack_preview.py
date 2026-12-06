@@ -1,5 +1,5 @@
 """Kiểm luồng danh mục (đăng nhập, tạo cơ sở, đọc lại ở phiên mới) và luồng thu học phí (A: thu tự động, B: lệch → gán tay,
-axe ở màn kế toán; xem pack_collection.py) trên bản dev của dự án sinh từ gói web-api-ts.
+axe ở màn kế toán; xem pack_collection.py) và luồng điểm danh 360 px (pack_attendance.py) trên bản dev của dự án sinh từ gói web-api-ts.
 
 Chạy từ gốc dự án sau `xt.py deploy run --env dev`. File bằng chứng chỉ ghi sau khi trình duyệt
 thấy dữ liệu đã lưu trong hai phiên tách biệt và bản đang phục vụ khớp artifact đã kiểm.
@@ -20,6 +20,7 @@ from uuid import uuid4
 
 from playwright.sync_api import Browser, BrowserContext, Error, Page, Route, expect, sync_playwright
 
+from pack_attendance import attendance_flow
 from pack_collection import AXE_FILE, collection_flows
 
 
@@ -128,10 +129,13 @@ def collection_check(account: dict, sepay: dict) -> list[str]:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get("XT_E2E_CHROMIUM") or None)
         try:
-            return collection_flows(
-                browser, PREVIEW_ORIGIN, preview_context, account, sepay["secret"], sepay["account"],
-                AXE_FILE.read_text(encoding="utf-8"),
-            )
+            axe = AXE_FILE.read_text(encoding="utf-8")
+            return [
+                *collection_flows(
+                    browser, PREVIEW_ORIGIN, preview_context, account, sepay["secret"], sepay["account"], axe
+                ),
+                *attendance_flow(browser, PREVIEW_ORIGIN, preview_context, account, axe),
+            ]
         finally:
             browser.close()
 

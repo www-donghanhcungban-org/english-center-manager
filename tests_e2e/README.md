@@ -30,3 +30,6 @@ Trên starter đã scaffold, `python3 tests_e2e/pack_preview.py --ui-matrix THU_
 - `bash tests_e2e/preview.sh` chạy cả luồng danh mục lẫn luồng thu học phí trên bản dev Docker (cần Docker daemon); các bước ghi vào `checks` của biên nhận.
 - Chạy riêng với server cục bộ (đã khai số tài khoản `0011223344` cho trung tâm và biết bí mật webhook): `python3 tests_e2e/pack_collection.py --origin http://127.0.0.1:3000 --email … --password … --secret … --account 0011223344` (đặt `XT_E2E_CHROMIUM` nếu dùng Chromium cài sẵn).
 - axe 4.14.0 chép nguyên văn ở `tests_e2e/vendor/axe/` (nguồn, checksum: tệp `SOURCE`).
+
+## Luồng điểm danh (T-017)
+`tests_e2e/pack_attendance.py`: giáo viên điểm danh trên điện thoại 360 px (chọn trạng thái → lưu → phiên mới đọc lại và sửa), quản lý thêm lịch lặp hằng tuần, kế toán không thấy mục Điểm danh; axe ở màn điểm danh. Chạy riêng: `python3 tests_e2e/pack_attendance.py --origin http://127.0.0.1:3000 --email … --password …`. `preview.sh` chạy cùng luồng thu học phí.
