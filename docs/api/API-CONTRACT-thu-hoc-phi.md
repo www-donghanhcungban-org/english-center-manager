@@ -114,11 +114,12 @@ Buổi học = một dòng `(lớp, ngày)` trong lịch của lớp (§3 `sessi
 | Method | Path | Mô tả | Thành công |
 |---|---|---|---|
 | GET | `/v1/bank-accounts` | `manager`/`accountant` xem tài khoản nhận tiền của trung tâm mình | 200 `{"items":[{"id","account_number","gateway":string\|null,"bank_bin":string\|null}]}` |
-| GET | `/v1/parent/payments` | chỉ `parent` (vai khác → 403): các khoản còn phải đóng của **con mình** | 200 `{"bank":{"account_number","gateway","bank_bin"}\|null,"children":[{"student_id","full_name","balance_vnd","invoices":[{"id","period","amount_vnd","payment_code","qr":{"payload","size","path"}\|null}]}]}` |
+| GET | `/v1/parent/payments` | chỉ `parent` (vai khác → 403): các khoản còn phải đóng của **con mình** | 200 `{"bank":{"account_number","gateway","bank_bin"}\|null,"children":[{"student_id","full_name","balance_vnd","invoices":[{"id","period","amount_vnd","outstanding_vnd","payment_code","qr":{"payload","size","path"}\|null}]}]}` |
 
 - `invoices` chỉ gồm phiếu `unpaid` (phiếu `paid`/`void` không hiện), sắp theo kỳ; `children` sắp theo tên. Con của phụ huynh khác, của trung tâm khác không bao giờ xuất hiện.
 - `bank` = tài khoản nhận tiền cũ nhất của trung tâm (`null` nếu chưa khai). Nội dung chuyển khoản = `payment_code` của phiếu — bộ khớp ở §5 dựa vào đúng mã này.
-- `qr` = mã VietQR (chuẩn NAPAS 247) có sẵn số tiền `amount_vnd` và nội dung `payment_code`, dựng tại máy chủ: `payload` là chuỗi nội dung QR (kết thúc bằng CRC-16/CCITT-FALSE), `size` số module mỗi cạnh, `path` là SVG path với đơn vị = một module (máy khách tự vẽ, thêm viền trống 4 module). `qr = null` khi tài khoản chưa khai `bank_bin` hoặc số tài khoản không dựng được QR (khi đó giao diện chỉ hiện hướng dẫn bằng chữ: số tài khoản, số tiền, nội dung).
+- `outstanding_vnd` = `amount_vnd` − tổng ghi có đã vào phiếu (khác `amount_vnd` khi kế toán đã gán tay một phần; phiếu vẫn `unpaid`). **Bộ khớp tự động cũng so với số còn phải thu này**: chuyển đúng phần còn lại → tự gạch, chuyển lại số gốc → `overpaid` vào danh sách lệch.
+- `qr` = mã VietQR (chuẩn NAPAS 247) có sẵn số tiền `outstanding_vnd` và nội dung `payment_code`, dựng tại máy chủ: `payload` là chuỗi nội dung QR (kết thúc bằng CRC-16/CCITT-FALSE), `size` số module mỗi cạnh, `path` là SVG path với đơn vị = một module (máy khách tự vẽ, thêm viền trống 4 module). `qr = null` khi tài khoản chưa khai `bank_bin` hoặc số tài khoản không dựng được QR (khi đó giao diện chỉ hiện hướng dẫn bằng chữ: số tài khoản, số tiền, nội dung).
 
 ## 11. Chấm công giáo viên (F-006, T-018; hợp đồng v3 — thêm)
 Công = buổi học đã diễn ra mà **quản lý xác nhận** do giáo viên nào dạy. Đây là đầu vào duy nhất của bảng lương (T-019).

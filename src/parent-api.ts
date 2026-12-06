@@ -4,6 +4,7 @@ import { requireRole, visibleStudents } from "./authz.ts";
 import { type BankAccount, listBankAccounts } from "./bank-accounts-api.ts";
 import { withTenant } from "./db.ts";
 import type { AuthedHandler } from "./http.ts";
+import { creditedTo } from "./invoicing.ts";
 import { balance } from "./ledger.ts";
 import { type QrImage, vietQr } from "./vietqr.ts";
 
@@ -40,7 +41,13 @@ const getPayments: AuthedHandler = async ({ db, today }, _req, who) => {
         student_id: k.id,
         full_name: k.full_name,
         balance_vnd: await balance(tx, k.id),
-        invoices: invoices.map((i) => ({ ...i, qr: qrFor(bank, i.amount_vnd, i.payment_code) })),
+        invoices: await Promise.all(
+          invoices.map(async (i) => {
+            // Phiếu đã gán tay một phần vẫn `unpaid`: QR và "còn phải đóng" dùng số còn lại, khớp với bộ khớp tự động.
+            const outstanding = i.amount_vnd - (await creditedTo(tx, i.id));
+            return { ...i, outstanding_vnd: outstanding, qr: qrFor(bank, outstanding, i.payment_code) };
+          }),
+        ),
       });
     }
     return out;

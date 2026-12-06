@@ -3519,7 +3519,7 @@
       },
       "ParentInvoice": {
         "type": "object",
-        "required": ["id", "period", "amount_vnd", "payment_code", "qr"],
+        "required": ["id", "period", "amount_vnd", "outstanding_vnd", "payment_code", "qr"],
         "properties": {
           "id": {
             "type": "string"
@@ -3533,7 +3533,10 @@
           "payment_code": {
             "type": "string"
           },
-          "qr": {}
+          "qr": {},
+          "outstanding_vnd": {
+            "type": "integer"
+          }
         }
       },
       "ParentChild": {

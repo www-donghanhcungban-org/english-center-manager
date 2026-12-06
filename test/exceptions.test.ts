@@ -58,12 +58,18 @@ async function world(token = mgr, classId = cls, branchName = "CS"): Promise<Wor
 }
 
 // Tạo một giao dịch lệch bằng cách gửi webhook không khớp được; trả về id mục lệch.
-async function lech(content: string, amount = AMOUNT, account = "0011223344", token = mgr): Promise<string> {
+// Gửi một webhook giao dịch tiền vào (ký đúng); trả id nhà cung cấp.
+async function sendTx(
+  content: string,
+  amount = AMOUNT,
+  account = "0011223344",
+  when = "2027-01-05 10:00:00",
+): Promise<number> {
   const id = ++seq;
   const raw = JSON.stringify({
     id,
     gateway: "VCB",
-    transactionDate: "2027-01-05 10:00:00",
+    transactionDate: when,
     accountNumber: account,
     code: null,
     content,
@@ -81,6 +87,17 @@ async function lech(content: string, amount = AMOUNT, account = "0011223344", to
     body: raw,
   });
   expect(res.status).toBe(200);
+  return id;
+}
+
+async function lech(
+  content: string,
+  amount = AMOUNT,
+  account = "0011223344",
+  token = mgr,
+  when = "2027-01-05 10:00:00",
+): Promise<string> {
+  const id = await sendTx(content, amount, account, when);
   const items = (await get("/v1/payment-exceptions", token)).json.items as {
     id: string;
     bank_tx_id: string;
@@ -200,7 +217,7 @@ describe("danh sách và phân quyền (S-007)", () => {
 });
 
 describe("gán tay (hợp đồng §6, mục 6)", () => {
-  it("thiếu tiền: ghi có đúng số tiền giao dịch, phiếu vẫn chưa thu; chuyển nốt phần còn lại thì phiếu đóng", async () => {
+  it("thiếu tiền: ghi có đúng số tiền giao dịch, phiếu vẫn chưa thu; chuyển nốt phần còn lại thì tự gạch và phiếu đóng", async () => {
     const w = await world();
     const e1 = await lech(w.code, 1_000_000);
     expect(
@@ -208,8 +225,8 @@ describe("gán tay (hợp đồng §6, mục 6)", () => {
     ).toMatchObject({ status: 200, json: { status: "assigned" } });
     expect(await invStatus(w)).toBe("unpaid");
     expect((await ledger(w.student)).balance_vnd).toBe(800_000);
-    const e2 = await lech(w.code, 800_000);
-    expect((await post(`/v1/payment-exceptions/${e2}/assign`, { invoice_id: w.invoice })).status).toBe(200);
+    // Phần còn lại đúng 800.000 (số QR của phụ huynh) → khớp tự động, KHÔNG thành mục lệch (so với số còn phải thu).
+    await sendTx(w.code, 800_000);
     expect(await invStatus(w)).toBe("paid");
     expect((await ledger(w.student)).balance_vnd).toBe(0);
     const credits = (
@@ -220,15 +237,30 @@ describe("gán tay (hợp đồng §6, mục 6)", () => {
         amount_vnd: number;
       }[]
     ).filter((x) => x.kind === "credit");
-    expect(credits).toEqual([
-      { kind: "credit", amount_vnd: 1_000_000, source: "manual", source_ref: e1, invoice_id: w.invoice },
-      { kind: "credit", amount_vnd: 800_000, source: "manual", source_ref: e2, invoice_id: w.invoice },
+    expect(credits.map((c) => [c.amount_vnd, c.source])).toEqual([
+      [1_000_000, "manual"],
+      [800_000, "bank_tx"],
     ]);
+    expect(credits[0]?.source_ref).toBe(e1);
     const done = (await get("/v1/payment-exceptions?status=assigned")).json.items as {
       id: string;
       note: string | null;
     }[];
     expect(done.find((i) => i.id === e1)?.note).toBe("nhận một phần");
+  });
+
+  it("đã gán thiếu 1.000.000 rồi chuyển lại số GỐC 1.800.000 → thừa tiền vào danh sách lệch, không tự gạch (không để âm ngầm)", async () => {
+    const w = await world();
+    const e1 = await lech(w.code, 1_000_000);
+    expect((await post(`/v1/payment-exceptions/${e1}/assign`, { invoice_id: w.invoice })).status).toBe(200);
+    const e2 = await lech(w.code, AMOUNT);
+    const items = (await get("/v1/payment-exceptions?status=open")).json.items as {
+      id: string;
+      reason: string;
+    }[];
+    expect(items.find((i) => i.id === e2)?.reason).toBe("overpaid");
+    expect(await invStatus(w)).toBe("unpaid");
+    expect((await ledger(w.student)).balance_vnd).toBe(800_000); // chưa thêm bút toán nào
   });
 
   it("thừa tiền: phiếu đóng, số dư âm bằng phần thừa; ghi người thao tác ở bút toán và mục lệch", async () => {
@@ -478,5 +510,52 @@ describe("hoàn tiền ngoài hệ thống / bỏ qua", () => {
     expect(row.resolved_by).not.toBeNull();
     expect((await post(url, { outcome: "ignored", note: "x" })).status).toBe(409);
     expect((await post(`/v1/payment-exceptions/${id}/assign`, { invoice_id: w.invoice })).status).toBe(409);
+  });
+});
+
+describe("NUL trong ghi chú và đua với khoá ngày (kết quả review T-014)", () => {
+  it("ghi chú chứa NUL → 422 (không phải 500), mục lệch giữ nguyên", async () => {
+    const w = await world();
+    const id = await lech("không mã");
+    expect(
+      (await post(`/v1/payment-exceptions/${id}/assign`, { invoice_id: w.invoice, note: "a\u0000b" })).status,
+    ).toBe(422);
+    expect(
+      (await post(`/v1/payment-exceptions/${id}/resolve`, { outcome: "ignored", note: "a\u0000b" })).status,
+    ).toBe(422);
+    const open = (await get("/v1/payment-exceptions?status=open")).json.items as { id: string }[];
+    expect(open.some((i) => i.id === id)).toBe(true);
+  });
+
+  it("khoá ngày chạy giữa lúc gán đang chờ khoá dòng phiếu: gán xong trước, báo cáo đóng băng thấy đúng khoản đã gán", async () => {
+    const w = await world();
+    const day = "2027-01-03";
+    const id = await lech("không mã", AMOUNT, "0011223344", mgr, `${day} 10:00:00`);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((ok) => {
+      release = ok;
+    });
+    let held: () => void = () => undefined;
+    const holding = new Promise<void>((ok) => {
+      held = ok;
+    });
+    // Giữ khoá dòng phiếu ở một kết nối khác: lệnh gán qua bước kiểm khoá ngày rồi đứng chờ ở khoá phiếu.
+    const blocker = withTenant(db, a.id, async (tx) => {
+      await tx.selectFrom("invoices").select("id").where("id", "=", w.invoice).forUpdate().execute();
+      held();
+      await gate;
+    });
+    await holding;
+    const assign = post(`/v1/payment-exceptions/${id}/assign`, { invoice_id: w.invoice });
+    await new Promise((r) => setTimeout(r, 400));
+    const closing = post(`/v1/reconciliation/${day}/close`, {});
+    await new Promise((r) => setTimeout(r, 400));
+    release();
+    await blocker;
+    const [asg, cls2] = await Promise.all([assign, closing]);
+    expect(asg.status).toBe(200);
+    expect(cls2.status).toBe(200);
+    const rep = (await get(`/v1/reconciliation/${day}`)).json;
+    expect(rep).toMatchObject({ locked: true, manually_assigned_vnd: AMOUNT, open_exceptions_vnd: 0 });
   });
 });

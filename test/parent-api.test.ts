@@ -2,7 +2,8 @@
 // VietQR điền sẵn số tiền + mã thanh toán; vai khác 403; trung tâm khác không lẫn; không có BIN thì không có QR (vẫn có hướng dẫn chữ).
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Db } from "../src/db.ts";
+import { type Db, withTenant } from "../src/db.ts";
+import { postEntry } from "../src/ledger.ts";
 import { crc16, vietQrPayload } from "../src/vietqr.ts";
 import { call, dropDatabase, freshDatabase, loginAs, seedTenant, serve, type Tenant } from "./helpers.ts";
 
@@ -166,6 +167,46 @@ describe("thanh toán của phụ huynh", () => {
     }
     const codes = kids.map((k) => k.invoices[0]?.payment_code);
     expect(new Set(codes).size).toBe(2); // mỗi phiếu một mã
+  });
+
+  it("phiếu đã ghi nhận một phần: còn phải đóng và QR dùng số còn lại (khớp bộ khớp tự động)", async () => {
+    const kid = await child("Con Ba");
+    await post(`/v1/students/${kid}/guardians`, { user_id: parent.id });
+    expect((await post("/v1/invoices/generate", { period: "2027-03" })).status).toBe(200);
+    const inv = ((await get(`/v1/invoices?student_id=${kid}`)).json.items as { id: string }[])[0];
+    if (!inv) throw new Error("không có phiếu");
+    await withTenant(db, a.id, (tx) =>
+      postEntry(tx, {
+        studentId: kid,
+        kind: "credit",
+        amountVnd: 1_000_000,
+        source: "manual",
+        sourceRef: `phan-${kid}`,
+        invoiceId: inv.id,
+        actor: a.userId,
+      }),
+    );
+    const r = await get("/v1/parent/payments", parent.token);
+    const row = (
+      r.json.children as {
+        student_id: string;
+        invoices: {
+          amount_vnd: number;
+          outstanding_vnd: number;
+          payment_code: string;
+          qr: { payload: string } | null;
+        }[];
+      }[]
+    ).find((k) => k.student_id === kid)?.invoices[0];
+    expect(row).toMatchObject({ amount_vnd: 1_800_000, outstanding_vnd: 800_000 });
+    expect(row?.qr?.payload).toBe(
+      vietQrPayload({
+        bankBin: "970436",
+        accountNumber: "0011223344",
+        amountVnd: 800_000,
+        content: row?.payment_code ?? "",
+      }),
+    );
   });
 
   it("phiếu đã thu không còn trong danh sách; phiếu đã hủy cũng không", async () => {

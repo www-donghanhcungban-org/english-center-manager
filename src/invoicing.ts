@@ -205,6 +205,14 @@ export async function voidInvoice(tx: Tx, invoiceId: string, actor: string | nul
   return "void";
 }
 
+// Tổng ghi có đã vào một phiếu (bộ khớp, gán tay). Số còn phải thu = amount_vnd − creditedTo (gán thiếu để lại phiếu `unpaid` đã thu một phần).
+export async function creditedTo(tx: Tx, invoiceId: string): Promise<number> {
+  const r = await sql<{ s: number }>`
+    SELECT COALESCE(SUM(amount_vnd), 0)::bigint AS s FROM ledger_entries
+    WHERE invoice_id = ${invoiceId}::uuid AND kind = 'credit'`.execute(tx);
+  return r.rows[0]?.s ?? 0;
+}
+
 // Dành cho bộ khớp (T-012): đóng phiếu `unpaid` → `paid`; trả false nếu phiếu không còn `unpaid`.
 export async function markPaid(tx: Tx, invoiceId: string): Promise<boolean> {
   const r = await tx

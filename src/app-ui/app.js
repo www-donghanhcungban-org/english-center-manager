@@ -1281,9 +1281,16 @@ const VIEWS = {
       return svg;
     };
     const transfer = (inv) => {
-      const label = `Mã QR chuyển khoản ${money(inv.amount_vnd)}, nội dung ${inv.payment_code}`;
+      const label = `Mã QR chuyển khoản ${money(inv.outstanding_vnd)}, nội dung ${inv.payment_code}`;
       const lines = [
         el("p", { text: `Học phí kỳ ${inv.period}: ${money(inv.amount_vnd)}` }),
+        ...(inv.outstanding_vnd < inv.amount_vnd
+          ? [
+              el("p", {
+                text: `Còn phải đóng: ${money(inv.outstanding_vnd)} (đã ghi nhận ${money(inv.amount_vnd - inv.outstanding_vnd)})`,
+              }),
+            ]
+          : []),
         el("p", {
           class: "muted",
           text: pay.bank

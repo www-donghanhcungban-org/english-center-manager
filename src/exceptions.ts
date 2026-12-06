@@ -3,7 +3,7 @@
 // MỘT lần (khoá dòng, kiểm lại `open`); phiếu được khoá theo thứ tự id nên hai lần gán đồng thời không deadlock hay ghi có đôi.
 import { sql } from "kysely";
 import type { ExceptionReason, Tx } from "./db.ts";
-import { markPaid } from "./invoicing.ts";
+import { creditedTo, markPaid } from "./invoicing.ts";
 import { postEntry } from "./ledger.ts";
 import { dayLocked } from "./reconciliation.ts";
 
@@ -79,6 +79,11 @@ export interface Allocation {
 }
 
 async function openException(tx: Tx, id: string) {
+  // Khoá advisory dùng chung theo tenant (cùng khoá với trigger INSERT giao dịch): `closeDay` lấy khoá độc quyền nên không thể chốt
+  // ngày giữa lúc ta kiểm `dayLocked` và lúc ghi bút toán — nếu ngày vừa khoá thì ta chờ rồi thấy `period_locked`.
+  await sql`SELECT pg_advisory_xact_lock_shared(hashtextextended('recon:' || current_setting('app.tenant_id'), 0))`.execute(
+    tx,
+  );
   const e = await tx
     .selectFrom("payment_exceptions")
     .select(["id", "bank_tx_id", "status"])
@@ -97,13 +102,6 @@ async function openException(tx: Tx, id: string) {
   return e;
 }
 
-async function creditedTo(tx: Tx, invoiceId: string): Promise<number> {
-  const r = await sql<{ s: number }>`
-    SELECT COALESCE(SUM(amount_vnd), 0)::bigint AS s FROM ledger_entries
-    WHERE invoice_id = ${invoiceId}::uuid AND kind = 'credit'`.execute(tx);
-  return r.rows[0]?.s ?? 0;
-}
-
 // Gán tay: ghi `credit` (nguồn `manual`, tham chiếu = id mục lệch; tách nhiều phiếu thì thêm hậu tố #n) và đóng phiếu khi tổng ghi có
 // ≥ số tiền phiếu. Tổng phân bổ phải đúng bằng số tiền giao dịch (không để dư/thiếu tiền không có chủ). Phiếu phải còn `unpaid`.
 export async function assignException(
@@ -118,7 +116,8 @@ export async function assignException(
     throw new ExceptionError("invalid_input");
   if (allocations.some((a) => !Number.isSafeInteger(a.amountVnd) || a.amountVnd < 1))
     throw new ExceptionError("invalid_input");
-  if (note !== null && note.length > 2000) throw new ExceptionError("invalid_input");
+  if (note !== null && (note.length > 2000 || note.includes("\u0000")))
+    throw new ExceptionError("invalid_input");
   const ex = await openException(tx, id);
   const bank = await tx
     .selectFrom("bank_transactions")
@@ -178,7 +177,8 @@ export async function resolveException(
   outcome: "refunded_offline" | "ignored",
   note: string,
 ): Promise<ExceptionStatus> {
-  if (note.trim().length < 1 || note.length > 2000) throw new ExceptionError("invalid_input");
+  if (note.trim().length < 1 || note.length > 2000 || note.includes("\u0000"))
+    throw new ExceptionError("invalid_input");
   const ex = await openException(tx, id);
   await tx
     .updateTable("payment_exceptions")
