@@ -573,7 +573,8 @@ describe("contract khi chạy", () => {
       };
       await post(ok, 200);
       await post({ ...ok, transferAmount: 0 }, 400);
-      await post({ ...ok, accountNumber: "khong-co" }, 404);
+      await post({ ...ok, accountNumber: "khong-co" }, 200); // tài khoản lạ: vẫn 200 {success:true}, không ghi gì (§3)
+      await post({ ...ok, accountNumber: undefined }, 400);
       await post(ok, 401, false);
       const tk = await loginAs(base, t);
       const call2 = async (method: string, path: string, spec: string, body: unknown, want: number) => {
