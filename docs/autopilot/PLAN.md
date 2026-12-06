@@ -62,7 +62,7 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 
 ### Lát 2 — Sổ công nợ & học phí (F-002, F-003)
 - [x] `T-007` Sổ công nợ append-only (ghi nợ/ghi có/bút toán đảo), số dư dẫn xuất, bất biến tổng; VND số nguyên (D-003; sau: T-003; exec: deep; files: src/ledger.ts, src/migrations/0009_ledger.ts, test/ledger.test.ts) — Gate: `pnpm test test/ledger.test.ts`
-- [ ] `T-008` Engine luật học phí thuần TS: theo tháng / theo khoá / theo buổi, giảm trừ %/số tiền, làm tròn theo luật trung tâm; bảng ca test theo SPEC §3 (F-002, S-003; sau: T-001; files: src/tuition/, test/tuition-rules.test.ts) — Gate: `pnpm test test/tuition-rules.test.ts`
+- [x] `T-008` Engine luật học phí thuần TS: theo tháng / theo khoá / theo buổi, giảm trừ %/số tiền, làm tròn theo luật trung tâm; bảng ca test theo SPEC §3 (F-002, S-003; sau: T-001; files: src/tuition/, test/tuition-rules.test.ts) — Gate: `pnpm test test/tuition-rules.test.ts`
 - [ ] `T-009` Sinh phiếu thu theo kỳ, lũy đẳng theo (học viên, ghi danh, kỳ), mã thanh toán duy nhất có chữ số kiểm; hủy phiếu = bút toán đảo (F-002, S-001, S-004; sau: T-007, T-008; files: src/invoicing.ts, src/migrations/0010_invoices.ts, test/invoicing.test.ts) — Gate: `pnpm test test/invoicing.test.ts`
 - [ ] `T-010` API + UI kế toán: chạy sinh học phí kỳ, xem phiếu, công nợ theo học viên, tuổi nợ (F-003; sau: T-006, T-009; files: src/billing-api.ts, src/app-ui/billing/, test/billing-api.test.ts) — Gate: `pnpm test test/billing-api.test.ts`
 
