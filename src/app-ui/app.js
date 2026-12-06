@@ -5,8 +5,8 @@ let token = "";
 let me = null;
 
 const MENUS = {
-  manager: ["students", "classes", "invoices", "receivables", "branches", "teachers", "users"],
-  accountant: ["invoices", "receivables", "students", "classes"],
+  manager: ["students", "classes", "invoices", "receivables", "exceptions", "branches", "teachers", "users"],
+  accountant: ["invoices", "receivables", "exceptions", "students", "classes"],
   teacher: ["classes", "students"],
   parent: ["students", "ledger"],
 };
@@ -21,6 +21,7 @@ const TITLES = {
   classes: { manager: "Lớp học", accountant: "Lớp học", teacher: "Lớp của tôi", parent: "Lớp của con" },
   invoices: { manager: "Phiếu học phí", accountant: "Phiếu học phí" },
   receivables: { manager: "Công nợ", accountant: "Công nợ" },
+  exceptions: { manager: "Giao dịch lệch", accountant: "Giao dịch lệch" },
   ledger: { parent: "Học phí của con" },
   branches: { manager: "Cơ sở" },
   teachers: { manager: "Giáo viên" },
@@ -47,6 +48,21 @@ const BUCKET_LABEL = {
   "31-60": "Quá hạn 31–60 ngày",
   "61-90": "Quá hạn 61–90 ngày",
   "90+": "Quá hạn trên 90 ngày",
+};
+const REASON_LABEL = {
+  underpaid: "Chuyển thiếu tiền",
+  overpaid: "Chuyển thừa tiền",
+  no_code: "Không có mã thanh toán",
+  unknown_code: "Mã không đúng hoặc không có phiếu",
+  multiple_codes: "Nhiều mã trong nội dung",
+  already_paid: "Phiếu đã thu hoặc đã hủy",
+  possible_duplicate: "Nghi trùng giao dịch",
+};
+const EXC_STATUS = {
+  open: "Chờ xử lý",
+  assigned: "Đã gán phiếu",
+  refunded_offline: "Đã hoàn tiền ngoài hệ thống",
+  ignored: "Đã bỏ qua",
 };
 const KIND_LABEL = { debit: "Ghi nợ", credit: "Thu", reversal: "Đảo bút toán" };
 const money = (n) => `${new Intl.NumberFormat("vi-VN").format(n)} ₫`;
@@ -493,6 +509,147 @@ const VIEWS = {
           "Không có khoản nợ nào.",
         ),
       ),
+    );
+  },
+
+  async exceptions(view) {
+    const [students, unpaid, filterReason, filterStatus] = [
+      (await api("/v1/students")).items,
+      (await api("/v1/invoices?status=unpaid")).items,
+      sessionStorage.getItem("exc-reason") ?? "",
+      sessionStorage.getItem("exc-status") ?? "open",
+    ];
+    const names = new Map(students.map((x) => [x.id, x.full_name]));
+    const query = [filterStatus && `status=${filterStatus}`, filterReason && `reason=${filterReason}`]
+      .filter(Boolean)
+      .join("&");
+    const items = (await api(`/v1/payment-exceptions${query ? `?${query}` : ""}`)).items;
+    const filters = el("form", { class: "card", method: "get" });
+    const [sl, status] = field("f-status", "Trạng thái", { tag: "select" });
+    status.append(
+      el("option", { value: "", text: "Tất cả" }),
+      ...Object.entries(EXC_STATUS).map(([v, t]) => el("option", { value: v, text: t })),
+    );
+    status.value = filterStatus;
+    const [rl, reason] = field("f-reason", "Lý do", { tag: "select" });
+    reason.append(
+      el("option", { value: "", text: "Tất cả" }),
+      ...Object.entries(REASON_LABEL).map(([v, t]) => el("option", { value: v, text: t })),
+    );
+    reason.value = filterReason;
+    filters.append(sl, status, rl, reason, el("button", { type: "submit", text: "Lọc" }));
+    filters.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sessionStorage.setItem("exc-status", $("f-status").value);
+      sessionStorage.setItem("exc-reason", $("f-reason").value);
+      guarded(() => show("exceptions"), "Đang tải…").then(() => report(""));
+    });
+    const panel = el("div", { id: "exc-panel", "aria-live": "polite" });
+    const invoiceLabel = (i) =>
+      `${names.get(i.student_id) ?? "?"} · ${i.period} · ${money(i.amount_vnd)} · ${i.payment_code}`;
+    const openPanel = (x) => {
+      const rows = el("div", { id: "alloc-rows" });
+      const addRow = (invoiceId, amount) => {
+        const n = rows.children.length;
+        const sel = el("select", { "aria-label": `Phiếu ${n + 1}` });
+        sel.append(
+          el("option", { value: "", text: "— chọn phiếu chưa thu —" }),
+          ...unpaid.map((i) => el("option", { value: i.id, text: invoiceLabel(i) })),
+        );
+        sel.value = invoiceId ?? "";
+        const amt = el("input", {
+          type: "number",
+          min: "1",
+          step: "1",
+          inputmode: "numeric",
+          value: String(amount),
+          "aria-label": `Số tiền phiếu ${n + 1} (đồng)`,
+        });
+        rows.append(el("div", { class: "alloc-row" }, sel, amt));
+      };
+      addRow(x.invoice_id && unpaid.some((i) => i.id === x.invoice_id) ? x.invoice_id : "", x.amount_vnd);
+      const note = el("textarea", { id: "exc-note", rows: "2", maxlength: "2000", "aria-label": "Ghi chú" });
+      const assign = () =>
+        guarded(async () => {
+          const allocations = [...rows.children].map((r) => ({
+            invoice_id: r.querySelector("select").value,
+            amount_vnd: Number(r.querySelector("input").value),
+          }));
+          if (allocations.some((a) => !a.invoice_id)) throw new Error("Hãy chọn phiếu cho từng dòng.");
+          const total = allocations.reduce((n, a) => n + a.amount_vnd, 0);
+          if (total !== x.amount_vnd)
+            throw new Error(`Tổng ${money(total)} phải bằng số tiền giao dịch ${money(x.amount_vnd)}.`);
+          await api(`/v1/payment-exceptions/${x.id}/assign`, {
+            allocations,
+            note: note.value.trim() || undefined,
+          });
+          await show("exceptions");
+          report("Đã gán giao dịch vào phiếu.");
+        });
+      const resolve = (outcome) =>
+        guarded(async () => {
+          if (!note.value.trim()) throw new Error("Hãy ghi chú lý do.");
+          await api(`/v1/payment-exceptions/${x.id}/resolve`, { outcome, note: note.value.trim() });
+          await show("exceptions");
+          report("Đã ghi nhận.");
+        });
+      panel.replaceChildren(
+        el(
+          "div",
+          { class: "card", role: "group", "aria-label": "Xử lý giao dịch lệch" },
+          el("h2", { text: `Xử lý giao dịch ${money(x.amount_vnd)}` }),
+          el("p", { class: "muted", text: `${x.transaction_day} · ${x.content}` }),
+          el("p", {
+            text: "Gán vào phiếu (thêm dòng để tách cho nhiều phiếu; tổng phải bằng số tiền giao dịch):",
+          }),
+          rows,
+          el("button", { type: "button", class: "quiet", text: "Thêm phiếu", onclick: () => addRow("", 1) }),
+          el("label", { for: "exc-note", text: "Ghi chú" }),
+          note,
+          el("button", { type: "button", class: "primary", text: "Gán vào phiếu", onclick: assign }),
+          el("button", {
+            type: "button",
+            text: "Đã hoàn tiền ngoài hệ thống",
+            onclick: () => resolve("refunded_offline"),
+          }),
+          el("button", {
+            type: "button",
+            text: "Bỏ qua (không phải học phí)",
+            onclick: () => resolve("ignored"),
+          }),
+        ),
+      );
+      panel.scrollIntoView?.({ block: "nearest" });
+      $("exc-note").focus();
+    };
+    const rows = items.map((x) => [
+      x.transaction_day,
+      money(x.amount_vnd),
+      REASON_LABEL[x.reason] ?? x.reason,
+      x.content,
+      EXC_STATUS[x.status] ?? x.status,
+      x.status === "open"
+        ? el("button", {
+            type: "button",
+            class: "quiet",
+            text: "Xử lý",
+            "aria-label": `Xử lý giao dịch ${money(x.amount_vnd)} ngày ${x.transaction_day}`,
+            onclick: () => openPanel(x),
+          })
+        : (x.note ?? ""),
+    ]);
+    view.append(
+      filters,
+      el(
+        "div",
+        { class: "card" },
+        table(
+          ["Ngày", "Số tiền", "Lý do", "Nội dung chuyển khoản", "Trạng thái", ""],
+          rows,
+          "Không có giao dịch lệch nào.",
+        ),
+      ),
+      panel,
     );
   },
 

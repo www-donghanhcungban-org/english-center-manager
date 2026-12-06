@@ -4,6 +4,7 @@
 // Dùng: SEPAY_WEBHOOK_SECRET=… node scripts/sepay-sim.ts --account 0011223344 --invoice-code HP7K3M9Q2 --amount 1800000
 //   [--content "…"] [--id N] [--ref FT…] [--out] [--url http://127.0.0.1:3000] [--bad-signature] [--allow-remote]
 // In đúng một dòng JSON `{"status","body"}`; thoát 0 khi nhận `{"success": true}`, 1 khi không, 2 khi thiếu cấu hình/đầu vào sai.
+import { randomInt } from "node:crypto";
 import { parseArgs } from "node:util";
 import { extractPaymentCodes } from "../src/matching.ts";
 import { signWebhook } from "../src/sepay/webhook.ts";
@@ -25,9 +26,10 @@ export interface SimOptions {
 export class SimError extends Error {}
 
 let lastId = 0;
-// id tăng dần, không trùng trong một tiến trình (SePay: số nguyên, không đổi khi gửi lại).
+// id tăng dần, không trùng trong một tiến trình và giữa các lần chạy lệnh (SePay: số nguyên, không đổi khi gửi lại).
+// mili giây × 1000 + số ngẫu nhiên nhỏ: ~1,8e15 < 2^53; hai lần chạy cùng một giây vẫn khác id.
 export function nextSimId(now = Date.now()): number {
-  lastId = Math.max(lastId + 1, Math.floor(now / 1000));
+  lastId = Math.max(lastId + 1, Math.floor(now) * 1000 + randomInt(1000));
   return lastId;
 }
 

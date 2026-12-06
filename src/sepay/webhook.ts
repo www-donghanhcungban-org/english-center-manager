@@ -7,10 +7,11 @@ import type { IncomingMessage } from "node:http";
 import { sql } from "kysely";
 import { type Db, withTenant } from "../db.ts";
 import { HttpError, MAX_BODY } from "../http.ts";
-import { matchTransaction } from "../matching.ts";
+import { matchPending, matchTransaction } from "../matching.ts";
 
 export const MAX_SKEW_SECONDS = 300;
 export const MIN_SECRET_LENGTH = 16;
+const SWEEP_LIMIT = 20;
 export const SUCCESS_BODY = { success: true } as const;
 
 // `X-SePay-Signature` = `sha256=` + hex(HMAC-SHA256(secret, `${timestamp}.${rawBody}`)).
@@ -76,6 +77,8 @@ export function parseVnTime(v: unknown): Date | null {
     back.getUTCMonth() !== mo - 1 ||
     back.getUTCDate() !== d ||
     back.getUTCHours() !== h ||
+    back.getUTCMinutes() !== mi ||
+    back.getUTCSeconds() !== s ||
     y < 2000
   )
     return null;
@@ -154,6 +157,7 @@ export async function handleSepayWebhook(
     // rơi xuống invalid_payload
   }
   const acct = obj && typeof obj.accountNumber === "string" ? obj.accountNumber : "";
+  if (acct.includes("\u0000")) throw new HttpError(400, "invalid_payload"); // Postgres không nhận NUL trong tham số
   const owner = acct
     ? await db
         .selectFrom("bank_accounts")
@@ -193,13 +197,13 @@ export async function handleSepayWebhook(
       ON CONFLICT (tenant_id, body_sha256) WHERE provider_tx_id IS NULL DO NOTHING`.execute(tx);
     return null;
   });
-  // Bản thô đã lưu bền. Khớp là bước sau: lỗi ở đây KHÔNG làm webhook thất bại (giao dịch còn `pending`, `matchPending` quét lại).
-  if (bankTxId) {
-    try {
-      await matchTransaction(db, owner.tenant_id, bankTxId);
-    } catch (err) {
-      console.error("khớp giao dịch thất bại, để lại pending:", err instanceof Error ? err.message : "lỗi");
-    }
+  // Bản thô đã lưu bền. Khớp là bước sau: lỗi ở đây KHÔNG làm webhook thất bại. Giao dịch còn `pending` được quét lại ngay
+  // ở lần webhook kế tiếp của trung tâm (và bởi job đối soát, T-015) — không để giao dịch kẹt `pending` vô hạn.
+  try {
+    if (bankTxId) await matchTransaction(db, owner.tenant_id, bankTxId);
+    await matchPending(db, owner.tenant_id, SWEEP_LIMIT);
+  } catch (err) {
+    console.error("khớp giao dịch thất bại, để lại pending:", err instanceof Error ? err.message : "lỗi");
   }
   if (!parsed) throw new HttpError(400, "invalid_payload"); // đã lưu bản thô để điều tra
   return [200, SUCCESS_BODY];

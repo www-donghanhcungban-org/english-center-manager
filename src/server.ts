@@ -8,6 +8,7 @@ import { Forbidden, requireRole } from "./authz.ts";
 import { billingRoute } from "./billing-api.ts";
 import { catalogRoute } from "./catalog-api.ts";
 import { createDb, type Db, withTenant } from "./db.ts";
+import { exceptionsRoute } from "./exceptions-api.ts";
 import { HttpError, principal, readJson } from "./http.ts";
 import { serveNotesUi } from "./notes-ui.ts";
 import { handleSepayWebhook, secretFromEnv } from "./sepay/webhook.ts";
@@ -217,7 +218,10 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
         send(res, status, body);
         return;
       }
-      const catalog = catalogRoute(req.method ?? "", path) ?? billingRoute(req.method ?? "", path);
+      const catalog =
+        catalogRoute(req.method ?? "", path) ??
+        billingRoute(req.method ?? "", path) ??
+        exceptionsRoute(req.method ?? "", path);
       if (catalog) {
         const who = await principal(db, req);
         const [status, body] = await catalog[0]({ db, today }, req, who, catalog[1]);

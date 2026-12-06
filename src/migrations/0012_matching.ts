@@ -15,7 +15,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       bank_tx_id uuid NOT NULL,
       invoice_id uuid,
       reason text NOT NULL CHECK (reason IN ('underpaid', 'overpaid', 'no_code', 'unknown_code', 'multiple_codes',
-                                             'already_paid', 'invoice_void', 'possible_duplicate')),
+                                             'already_paid', 'possible_duplicate')),
       status text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'assigned', 'refunded_offline', 'ignored')),
       resolved_by uuid REFERENCES users (id),
       resolved_at timestamptz,
