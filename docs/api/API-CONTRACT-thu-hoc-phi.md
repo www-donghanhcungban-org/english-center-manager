@@ -1,4 +1,4 @@
-# API-CONTRACT — Thu học phí · phiên bản API v1 · hợp đồng phiên bản 1 · 2026-12-06
+# API-CONTRACT — Thu học phí · phiên bản API v1 · hợp đồng phiên bản 2 · 2026-12-06
 
 > Spec gốc: docs/specs/SPEC-thu-hoc-phi.md (F-002…F-005) · Đây là **hợp đồng công khai** cho bộ nghiệm thu độc lập (T-002): bài nghiệm thu chỉ dùng HTTP và các lệnh khởi động ghi dưới đây, không import mã `src/`, không đọc/ghi bảng DB trực tiếp (trừ tạo/xoá cơ sở dữ liệu thử).
 > File máy đọc `contract/openapi.json` sẽ được mở rộng ở T-006/T-010/T-011 theo đúng hợp đồng này; lệch → sửa tài liệu này trước, rồi khoá lại bằng `acceptance amend`.
@@ -82,3 +82,16 @@ Kết quả xử lý một giao dịch `in`:
 | thiết lập dữ liệu §3 | có | không (403) | không | không |
 | sinh/xem/hủy phiếu, xử lý lệch, đối soát §4–§6 | có | có | không | không |
 | xem sổ công nợ | mọi học viên | mọi học viên | không | chỉ con mình (khác → 404) |
+
+## 8. Quy ước bổ sung (hợp đồng v2 — chốt các chỗ tác giả nghiệm thu nêu mơ hồ, D-011)
+1. **Giảm giá:** các `percent` cộng số học (10% + 5% = 15%) rồi áp một lần: `sau_% = cơ_sở − floor(cơ_sở × tổng_% / 100)`; tổng % > 100 → 422 `invalid_input` khi tạo discount; `value` âm hoặc không nguyên → 422 `invalid_input`.
+2. **`source_ref` của sổ:** không bao giờ null. `source = invoice` → id phiếu; `bank_tx` → id bản ghi giao dịch ngân hàng (duy nhất cho mỗi giao dịch; một giao dịch tạo tối đa một `credit`); `manual` → id mục lệch được gán.
+3. **Nhập sao kê** `{"created","skipped","flagged"}`: `created` = số dòng tạo thành giao dịch mới (gồm cả dòng thành mục lệch); `skipped` = số dòng trùng giao dịch đã có; `flagged` = số dòng trong `created` đã sinh mục lệch. Khớp trùng sao kê: cùng `reference_code`, cùng số tiền và cùng **ngày** theo giờ Việt Nam.
+4. **Thứ tự lý do lệch khi nhiều điều kiện cùng đúng:** `multiple_codes` (≥ 2 mã *khác nhau*; cùng một mã lặp lại chỉ tính một) → `unknown_code` → `already_paid` → `underpaid`/`overpaid`.
+5. **Webhook thân sai:** thiếu trường bắt buộc, sai kiểu, `transferAmount` không phải số nguyên dương → 400 `{"error":"invalid_payload"}` (khác nguyên tắc 422 của các endpoint khác; bản thô vẫn lưu để điều tra, không đổi sổ). Chỉ sau khi chữ ký hợp lệ.
+6. **Gán tay (`assign`):** ghi một `credit` bằng đúng số tiền giao dịch, phiếu `paid` khi tổng `credit` ≥ `amount_vnd`, ngược lại vẫn `unpaid`. Phiếu không còn `unpaid` (`paid`/`void`) → 409 `invalid_state`. Mục lệch đã `assigned`/`resolved` được gán lại → 409 `invalid_state`. `resolve` ở ngày đã khoá → 409 `period_locked` như `assign`.
+7. **Tập hợp của báo cáo đối soát:** `total_in_vnd` = tổng giao dịch `in` có ngày giờ VN thuộc `day`. `auto_matched_vnd` = đã tự gạch; `manually_assigned_vnd` = mục lệch `assigned`; `open_exceptions_vnd` = mục lệch `open`; `resolved_other_vnd` = mục lệch `refunded_offline` hoặc `ignored`. Giao dịch `out` không tính.
+8. **Danh sách:** GĐ1 không phân trang, tối đa 1000 dòng; bỏ trống `status` = mọi trạng thái; `student_id` của trung tâm khác → 200 `{"items":[]}`; `/students/{id}/ledger` của trung tâm khác → 404.
+9. **Phiếu `void`** vẫn chiếm chỗ của (ghi danh, kỳ): `generate` lại bỏ qua (`skipped`), không tạo phiếu mới. Cấp lại phiếu sau hủy là việc của lát sau.
+10. **Lỗi đầu vào các endpoint khác:** `period` sai định dạng, tiền không nguyên/âm → 422 `invalid_input`. Phiếu 0 đ do giảm giá đủ tính vào `skipped`.
+11. **Chưa thuộc bộ T-002** (bổ sung bằng `acceptance amend` khi làm): webhook tới ngày đã khoá; thời gian phản hồi p95; ghi bản thô khi `invalid_payload`; job đối soát tự chạy; lỗi DB giữa chừng.
