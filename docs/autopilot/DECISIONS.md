@@ -114,3 +114,10 @@
 - Chọn: Tự dựng chuỗi VietQR (NAPAS) và vẽ QR tại máy chủ bằng bộ mã hoá nhỏ trong repo (không phụ thuộc ngoài); máy khách chỉ vẽ SVG
 - Lý do (tiêu chí chất lượng cuối): (1) an toàn: số tiền và mã thanh toán không gửi cho bên thứ ba, không phụ thuộc dịch vụ ngoài có thể đổi/ngừng (tài liệu SePay đã đổi dạng URL), CSP default-src 'none' giữ nguyên; thêm phụ thuộc bị bộ phân loại từ chối nên không dùng (3) bộ mã hoá ~280 dòng, kiểm bằng giải mã độc lập OpenCV trên phiên bản 1–10 và ảnh chụp trình duyệt, vector vàng làm test hồi quy
 - Đường lùi: Thay src/qr.ts bằng thư viện đã được duyệt; giữ nguyên src/vietqr.ts và hợp đồng GET /v1/parent/payments
+
+### D-017 · 2026-12-06T18:43:51+00:00 · Chấm công giáo viên: ai xác nhận, điều kiện nào, đổi người dạy thế nào?
+
+- Phương án: (1) Quản lý xác nhận từng buổi đã qua và đã có điểm danh; mặc định giáo viên được phân công, dạy thay chỉ rõ teacher_id; đổi người = bỏ xác nhận rồi xác nhận lại · (2) Tự động ghi công cho giáo viên được phân công khi điểm danh; quản lý chỉ sửa ngoại lệ · (3) Giáo viên tự khai công, quản lý duyệt
+- Chọn: Quản lý xác nhận từng buổi đã qua và đã có điểm danh; mặc định giáo viên được phân công, dạy thay chỉ rõ teacher_id; đổi người = bỏ xác nhận rồi xác nhận lại
+- Lý do (tiêu chí chất lượng cuối): (1) đúng và an toàn: công quyết định lương nên cần một người có thẩm quyền xác nhận, buổi phải có điểm danh làm bằng chứng đã diễn ra, không ghi đè ngầm (cùng buổi khác người → 409); tự ghi công sẽ trả lương cho buổi không dạy · (3) luồng nhỏ, test được, T-019 chỉ đọc teaching_records
+- Đường lùi: Thêm cờ tự xác nhận khi điểm danh (migration mới); bảng teaching_records giữ nguyên
