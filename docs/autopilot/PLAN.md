@@ -81,7 +81,7 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 - [x] `T-018` Chấm công giáo viên từ buổi đã dạy (xác nhận của quản lý), nối học phí "theo buổi" với điểm danh (F-006, F-002; sau: T-009, T-017; files: src/timesheet.ts, test/timesheet.test.ts) — Gate: `pnpm test test/timesheet.test.ts`
 
 ### Lát 6 — Lương và cổng phụ huynh (Should: F-007, F-011)
-- [ ] `T-019` Engine lương: buổi dạy × đơn giá + phụ cấp − khấu trừ; kỳ lương nháp → khoá; điều chỉnh sau khoá là bút toán (F-007, R-003; sau: T-018; exec: deep; files: src/payroll/, src/migrations/0014_payroll.ts, test/payroll.test.ts) — Gate: `pnpm test test/payroll.test.ts`
+- [x] `T-019` Engine lương: buổi dạy × đơn giá + phụ cấp − khấu trừ; kỳ lương nháp → khoá; điều chỉnh sau khoá là bút toán (F-007, R-003; sau: T-018; exec: deep; files: src/payroll/, src/migrations/0014_payroll.ts, test/payroll.test.ts) — Gate: `pnpm test test/payroll.test.ts`
 - [x] `T-020` Cổng phụ huynh: xem công nợ của con, mã QR chuyển khoản có sẵn số tiền + nội dung mã thanh toán (F-011; sau: T-010; files: src/app-ui/parent/, src/parent-api.ts, test/parent-api.test.ts) — Gate: `pnpm test test/parent-api.test.ts`
 
 ### Lát 7 — Trình MVP
