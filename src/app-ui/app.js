@@ -40,6 +40,7 @@ const ERRORS = {
 const IMPORT_ERRORS = {
   required: "bắt buộc",
   too_long: "quá dài",
+  invalid_char: "có ký tự không hợp lệ",
   invalid_date: "ngày không hợp lệ (YYYY-MM-DD)",
   out_of_range: "ngày ngoài phạm vi",
   unknown_branch: "không có cơ sở này",

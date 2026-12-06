@@ -1,12 +1,14 @@
 // API danh mục (F-001, hợp đồng docs/api/API-CONTRACT-thu-hoc-phi.md §3): chi nhánh, giáo viên, lớp, học viên, phụ huynh, ghi danh,
 // nhập CSV học viên. Ghi: chỉ quản lý (403 cho vai khác). Đọc: lọc theo quan hệ của người gọi (src/authz.ts) — ngoài phạm vi = 404.
 import type { IncomingMessage } from "node:http";
+import { sql } from "kysely";
 import type { Principal } from "./auth.ts";
 import { requireRole, visibleClasses, visibleStudents } from "./authz.ts";
 import { activateStudent, ConsentError } from "./consent.ts";
 import { CsvError, parseCsv } from "./csv.ts";
 import { type Db, UUID_RE, withTenant } from "./db.ts";
 import { HttpError, readJson } from "./http.ts";
+import { hasControlChars } from "./text.ts";
 
 export interface CatalogCtx {
   db: Db;
@@ -25,14 +27,15 @@ const notFound = () => new HttpError(404, "not_found");
 function str(v: unknown, max: number): string {
   if (typeof v !== "string") throw invalid();
   const t = v.trim();
-  if (t.length < 1 || t.length > max) throw invalid();
+  if (t.length < 1 || t.length > max || hasControlChars(t)) throw invalid();
   return t;
 }
 
 function isDay(v: unknown): v is string {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const d = new Date(`${v}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+  // Năm < 1900 bị từ chối: JS nhận năm 0000 nhưng Postgres thì không (lỗi 500 thay vì 422).
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && v >= "1900-01-01";
 }
 
 function day(v: unknown): string {
@@ -323,7 +326,7 @@ const postGuardian: Handler = async ({ db, today }, req, who, id) => {
           (
             await tx
               .insertInto("guardians")
-              .values({ user_id: userId, full_name: name ?? user.email })
+              .values({ user_id: userId, full_name: (name ?? user.email).slice(0, 200) })
               .returning("id")
               .executeTakeFirstOrThrow()
           ).id;
@@ -410,6 +413,9 @@ const importStudents: Handler = async ({ db, today }, req, who) => {
   if (table.length - 1 > MAX_IMPORT_ROWS) throw new HttpError(422, "too_many_rows");
   const t = today();
   const result = await withTenant(db, who.tenantId, async (tx) => {
+    // Hai lần nhập song song của cùng trung tâm phải nối đuôi nhau: nếu không, cả hai cùng đọc danh sách "đã có" lúc đầu
+    // và cùng tạo bản trùng. Khoá theo trung tâm, tự nhả khi transaction kết thúc.
+    await sql`SELECT pg_advisory_xact_lock(hashtext(${`import-students:${who.tenantId}`}))`.execute(tx);
     const branches = await tx.selectFrom("branches").select(["id", "name"]).execute();
     const byName = new Map(branches.map((b) => [norm(b.name), b.id]));
     const known = new Set(branches.map((b) => b.id));
@@ -432,6 +438,10 @@ const importStudents: Handler = async ({ db, today }, req, who) => {
       const fullName = get("full_name");
       if (fullName.length < 1) {
         fail("full_name", "required");
+        continue;
+      }
+      if (hasControlChars(fullName)) {
+        fail("full_name", "invalid_char");
         continue;
       }
       if (fullName.length > 200) {

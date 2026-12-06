@@ -10,6 +10,7 @@ import { createDb, type Db, withTenant } from "./db.ts";
 import { HttpError, principal, readJson } from "./http.ts";
 import { serveNotesUi } from "./notes-ui.ts";
 import { EMAIL_RE } from "./tenants.ts";
+import { hasControlChars } from "./text.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -104,6 +105,7 @@ const postUser: Handler = async ({ db }, req) => {
   const role = ROLES.find((r) => r === body.role);
   if (
     !EMAIL_RE.test(email) ||
+    hasControlChars(email) ||
     email.length > 320 ||
     password.length < MIN_USER_PASSWORD ||
     password.length > 1000 ||

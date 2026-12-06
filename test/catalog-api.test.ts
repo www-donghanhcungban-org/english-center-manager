@@ -387,3 +387,99 @@ describe("parseCsv", () => {
     expect(() => parseCsv('"a')).toThrow();
   });
 });
+
+describe("hồi quy từ review lát 1", () => {
+  it("hai lần nhập CSV song song cùng tệp: tổng số tạo = số dòng, bên kia báo duplicate", async () => {
+    const rows = Array.from({ length: 150 }, (_, i) => `Song Song ${i},2005-01-01,Cơ sở 1`);
+    const csv = `full_name,birth_date,branch\n${rows.join("\n")}`;
+    const [x, y] = await Promise.all([
+      post("/v1/students/import", { csv }),
+      post("/v1/students/import", { csv }),
+    ]);
+    expect([x.status, y.status]).toEqual([200, 200]);
+    expect(Number(x.json.created) + Number(y.json.created)).toBe(150);
+    const names = ((await get("/v1/students")).json.items as { full_name: string }[]).filter((s) =>
+      s.full_name.startsWith("Song Song "),
+    );
+    expect(names).toHaveLength(150);
+  });
+
+  it("năm 0000 và ngày trước 1900 → 422, không phải 500", async () => {
+    expect(
+      (
+        await post("/v1/classes", {
+          branch_id: branch,
+          name: "x",
+          tuition_rule: rule,
+          sessions: ["0000-01-01"],
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await post("/v1/classes", {
+          branch_id: branch,
+          name: "x",
+          tuition_rule: rule,
+          sessions: ["1899-12-31"],
+        })
+      ).status,
+    ).toBe(422);
+    const cls = String(
+      (await post("/v1/classes", { branch_id: branch, name: "Năm", tuition_rule: rule })).json.id,
+    );
+    const st = String(
+      (await post("/v1/students", { full_name: "N", birth_date: "2000-01-01", branch_id: branch })).json.id,
+    );
+    expect(
+      (await post("/v1/enrollments", { student_id: st, class_id: cls, start_date: "0000-06-01" })).status,
+    ).toBe(422);
+    expect(
+      (
+        await post("/v1/classes", {
+          branch_id: branch,
+          name: "x",
+          tuition_rule: rule,
+          sessions: ["2027-01-02"],
+          teacher_from: "0000-01-01",
+        })
+      ).status,
+    ).toBe(422);
+  });
+
+  it("ký tự NUL/điều khiển → 422 ở API, và là lỗi theo dòng ở CSV (không làm hỏng cả lô)", async () => {
+    expect((await post("/v1/branches", { name: "a\u0000b" })).status).toBe(422);
+    expect((await post("/v1/branches", { name: "a\nb" })).status).toBe(422);
+    const r = await post("/v1/students/import", {
+      csv: 'full_name,birth_date,branch\n"Tốt Một",2006-01-01,Cơ sở 1\n"Xấu\u0000",2006-01-01,Cơ sở 1\n"Tốt Hai",2006-01-02,Cơ sở 1',
+    });
+    expect(r.json).toMatchObject({
+      created: 2,
+      errors: [{ row: 3, field: "full_name", error: "invalid_char" }],
+    });
+    const bad = await post("/v1/users", {
+      email: "a\u0000@example.test",
+      password: randomBytes(12).toString("base64url"),
+      role: "parent",
+    });
+    expect(bad.status).toBe(422);
+  });
+
+  it("liên kết phụ huynh có email rất dài không ra 500 (tên mặc định bị cắt còn 200)", async () => {
+    const email = `${"a".repeat(60)}@${"d".repeat(240)}.test`; // 306 ký tự: hợp lệ làm email, dài hơn 200 của guardians.full_name
+    const u = await post("/v1/users", {
+      email,
+      password: randomBytes(12).toString("base64url"),
+      role: "parent",
+    });
+    expect(u.status).toBe(201);
+    const kid = await post("/v1/students", {
+      full_name: "Bé Dài",
+      birth_date: "2017-01-01",
+      branch_id: branch,
+    });
+    expect((await post(`/v1/students/${String(kid.json.id)}/guardians`, { user_id: u.json.id })).status).toBe(
+      201,
+    );
+  });
+});

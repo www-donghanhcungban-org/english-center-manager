@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "./auth.ts";
 import type { Db } from "./db.ts";
+import { hasControlChars } from "./text.ts";
 
 export const BOOTSTRAP_MIN_PASSWORD = 20;
 export const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,255}$/;
@@ -14,8 +15,10 @@ export async function bootstrapTenant(
 ): Promise<{ tenant_id: string; user_id: string }> {
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
-  if (name.length < 1 || name.length > 200) throw new BootstrapError("--name phải dài 1–200 ký tự");
-  if (!EMAIL_RE.test(email) || email.length > 320) throw new BootstrapError("--email không hợp lệ");
+  if (name.length < 1 || name.length > 200 || hasControlChars(name))
+    throw new BootstrapError("--name phải dài 1–200 ký tự");
+  if (!EMAIL_RE.test(email) || email.length > 320 || hasControlChars(email))
+    throw new BootstrapError("--email không hợp lệ");
   if (input.password.length < BOOTSTRAP_MIN_PASSWORD || input.password.length > 1000) {
     throw new BootstrapError(`--password phải dài ${BOOTSTRAP_MIN_PASSWORD}–1000 ký tự`);
   }
