@@ -95,3 +95,17 @@ Kết quả xử lý một giao dịch `in`:
 9. **Phiếu `void`** vẫn chiếm chỗ của (ghi danh, kỳ): `generate` lại bỏ qua (`skipped`), không tạo phiếu mới. Cấp lại phiếu sau hủy là việc của lát sau.
 10. **Lỗi đầu vào các endpoint khác:** `period` sai định dạng, tiền không nguyên/âm → 422 `invalid_input`. Phiếu 0 đ do giảm giá đủ tính vào `skipped`.
 11. **Chưa thuộc bộ T-002** (bổ sung bằng `acceptance amend` khi làm): webhook tới ngày đã khoá; thời gian phản hồi p95; ghi bản thô khi `invalid_payload`; job đối soát tự chạy; lỗi DB giữa chừng.
+
+## 9. Điểm danh theo buổi (F-006, T-017; hợp đồng v3 — thêm, không đổi các mục trước)
+Buổi học = một dòng `(lớp, ngày)` trong lịch của lớp (§3 `sessions`). Vai trò: `manager` (mọi lớp) và `teacher` (chỉ lớp mình **đang được phân công vào ngày của buổi** — buổi trước ngày phân công hoặc sau ngày kết thúc phân công là 404); `accountant`/`parent` → 403.
+| Method | Path | Mô tả | Thành công |
+|---|---|---|---|
+| POST | `/v1/classes/{id}/sessions` | `manager`: `{"dates":["YYYY-MM-DD",…]}` (1–400 ngày) thêm ngày học vào lịch lớp; ngày đã có bỏ qua | 200 `{"created":n,"skipped":m}` |
+| GET | `/v1/sessions?from=&to=&class_id=` | buổi học trong khoảng ngày giờ VN (gồm hai đầu; mặc định hôm nay; tối đa 62 ngày) của các lớp người gọi thấy được | 200 `{"items":[{"class_id","class_name","session_date","enrolled","marked"}]}` — sắp theo ngày rồi tên lớp |
+| GET | `/v1/classes/{id}/sessions/{day}` | buổi + danh sách điểm danh | 200 `{"class_id","class_name","session_date","editable":bool,"roster":[{"student_id","full_name","status":null\|"present"\|"excused_notice"\|"absent"}]}` |
+| POST | `/v1/classes/{id}/sessions/{day}/attendance` | `{"marks":[{"student_id","status"}]}` (1–200 dòng) ghi hoặc sửa điểm danh | 200 cùng dạng GET sau khi ghi |
+
+- `roster` = học viên có ghi danh hiệu lực vào `day` (`start_date ≤ day ≤ end_date`, `end_date` null = còn học), sắp theo tên. `status: null` = chưa điểm danh.
+- Trạng thái: `present` có mặt · `excused_notice` vắng có phép, báo trước ≥ 24 giờ (không tính phí theo buổi) · `absent` vắng không phép (vẫn tính phí). Trùng `attendance` của engine học phí (§3, SPEC-thu-hoc-phi).
+- Ghi: toàn bộ hoặc không gì cả. Học viên ngoài `roster`, trùng `student_id` trong một lô, `status` lạ, lô rỗng/quá dài → 422 `invalid_input`, không ghi dòng nào. Buổi ở tương lai (`day` > hôm nay giờ VN) → 409 `invalid_state` (`editable:false`). Gửi lại đúng trạng thái đang có không đổi gì (giữ người và giờ ghi); đổi trạng thái thì cập nhật người/giờ ghi.
+- `day` không phải ngày hợp lệ, lớp lạ, lớp ngoài phạm vi, lớp không có buổi ngày đó → 404 (không lộ tồn tại). Khoảng `from`/`to` sai, `from` > `to`, hoặc dài hơn 62 ngày → 422.

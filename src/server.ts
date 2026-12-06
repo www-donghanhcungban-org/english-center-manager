@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { serveAppUi } from "./app-ui.ts";
+import { attendanceRoute } from "./attendance-api.ts";
 import { createUser, login, ROLES } from "./auth.ts";
 import { Forbidden, requireRole } from "./authz.ts";
 import { billingRoute } from "./billing-api.ts";
@@ -223,7 +224,8 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
         catalogRoute(req.method ?? "", path) ??
         billingRoute(req.method ?? "", path) ??
         exceptionsRoute(req.method ?? "", path) ??
-        reconciliationRoute(req.method ?? "", path);
+        reconciliationRoute(req.method ?? "", path) ??
+        attendanceRoute(req.method ?? "", path);
       if (catalog) {
         const who = await principal(db, req);
         const [status, body] = await catalog[0]({ db, today }, req, who, catalog[1]);
