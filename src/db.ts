@@ -146,6 +146,8 @@ export interface Database {
     tenant_id: string;
     provider: Generated<"sepay">;
     account_number: string;
+    bank_bin: string | null;
+    gateway: string | null;
     created_at: Generated<Date>;
   };
   bank_transactions: {

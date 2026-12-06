@@ -377,6 +377,43 @@ describe("contract khi chạy", () => {
       marks,
       404,
     );
+    // tài khoản ngân hàng + cổng phụ huynh (T-020)
+    await check(
+      "/v1/bank-accounts",
+      "post",
+      "/v1/bank-accounts",
+      { account_number: "123456", bank_bin: "970436" },
+      201,
+    );
+    await check("/v1/bank-accounts", "post", "/v1/bank-accounts", { account_number: "123456" }, 409);
+    await check("/v1/bank-accounts", "post", "/v1/bank-accounts", { account_number: "" }, 422);
+    await check("/v1/bank-accounts", "get", "/v1/bank-accounts", undefined, 200);
+    await check("/v1/parent/payments", "get", "/v1/parent/payments", undefined, 403); // quản lý không phải phụ huynh
+    const pw = "mat-khau-phu-huynh-1";
+    const pu = await check(
+      "/v1/users",
+      "post",
+      "/v1/users",
+      { email: "ph@example.test", password: pw, role: "parent" },
+      201,
+    );
+    await check(
+      "/v1/students/{id}/guardians",
+      "post",
+      `/v1/students/${String(st.id)}/guardians`,
+      { user_id: pu.id },
+      201,
+    );
+    const plogin = await call(base, "POST", "/v1/login", { email: "ph@example.test", password: pw });
+    const pay = await call(base, "GET", "/v1/parent/payments", undefined, String(plogin.json.token));
+    if (pay.status !== 200) problems.push(`GET /v1/parent/payments: ${pay.status} ≠ 200`);
+    problems.push(
+      ...conforms(
+        schemaFor("/v1/parent/payments", "get", pay.status),
+        pay.json,
+        "GET /v1/parent/payments 200",
+      ),
+    );
     expect(problems).toEqual([]);
   });
 
