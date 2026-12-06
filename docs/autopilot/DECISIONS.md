@@ -79,3 +79,10 @@
 - Chọn: Chốt theo cách hiểu chặt hơn và ghi vào hợp đồng v2 §8: giảm % cộng số học rồi áp một lần, source_ref không null, phiếu void vẫn chiếm chỗ, webhook thân sai 400, thứ tự lý do lệch cố định
 - Lý do (tiêu chí chất lượng cuối): (1) Cách hiểu chặt hơn cho tiền: không tự tái cấp phiếu đã hủy, không cho credit thứ hai; mọi ca lệch đi qua người. (3) Test được: mỗi điểm trở thành quy ước máy kiểm. Luật giảm giá/làm tròn vẫn là mặc định chờ chủ trung tâm (Q-1).
 - Đường lùi: Sửa hợp đồng + acceptance amend với D-NNN mới và reviewer độc lập
+
+### D-012 · 2026-12-06T17:32:56+00:00 · Quyền giáo viên theo thời gian phân công và trạng thái học viên < 16 tuổi: lưu thế nào (lát 1)?
+
+- Phương án: (1) classes.teacher_id một cột + trạng thái active/inactive · (2) bảng class_assignments có from_date/to_date thay classes.teacher_id; students.status thêm 'pending' cho học viên < 16 chưa có người đại diện; hồ sơ mở rộng và đồng ý ở bảng riêng
+- Chọn: bảng class_assignments có from_date/to_date thay classes.teacher_id; students.status thêm 'pending' cho học viên < 16 chưa có người đại diện; hồ sơ mở rộng và đồng ý ở bảng riêng
+- Lý do (tiêu chí chất lượng cuối): Quyền 'chỉ lớp mình trong thời gian phân công' (IND-EDU-004) và 'không kích hoạt < 16 khi thiếu người đại diện' (IND-EDU-001) cần khoảng thời gian và trạng thái chờ; một cột không biểu diễn được và sẽ buộc kiểm quyền bằng mã rời rạc. Chọn cách chặt hơn, kiểm ở server và có khoá ngoại ghép.
+- Đường lùi: Migration đảo (0007/0008 có down): trả classes.teacher_id, bỏ pending; mã chỉ đi qua src/authz.ts và src/consent.ts nên đổi tại hai chỗ.
