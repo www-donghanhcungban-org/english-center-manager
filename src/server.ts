@@ -14,6 +14,7 @@ import { exceptionsRoute } from "./exceptions-api.ts";
 import { HttpError, principal, readJson } from "./http.ts";
 import { serveNotesUi } from "./notes-ui.ts";
 import { parentRoute } from "./parent-api.ts";
+import { payrollRoute } from "./payroll-api.ts";
 import { reconciliationRoute } from "./reconciliation-api.ts";
 import { handleSepayWebhook, secretFromEnv } from "./sepay/webhook.ts";
 import { EMAIL_RE } from "./tenants.ts";
@@ -231,7 +232,8 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
         attendanceRoute(req.method ?? "", path) ??
         bankAccountsRoute(req.method ?? "", path) ??
         parentRoute(req.method ?? "", path) ??
-        timesheetRoute(req.method ?? "", path);
+        timesheetRoute(req.method ?? "", path) ??
+        payrollRoute(req.method ?? "", path);
       if (catalog) {
         const who = await principal(db, req);
         const [status, body] = await catalog[0]({ db, today }, req, who, catalog[1]);
