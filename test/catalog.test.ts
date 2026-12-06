@@ -205,7 +205,10 @@ describe("migration lùi", () => {
             WHERE table_schema = 'public' AND table_name = ANY(${TABLES})`.execute(d2)
         ).rows[0]?.n;
       expect(await count()).toBe("9");
-      expect((await migrate(k, "down")).join()).toContain("0006_catalog");
+      // Lùi từng bước tới hết 0006 (các migration sau nó lùi trước).
+      const steps: string[] = [];
+      for (let i = 0; i < 10 && (await count()) !== "0"; i++) steps.push(...(await migrate(k, "down")));
+      expect(steps.join()).toContain("0006_catalog");
       expect(await count()).toBe("0");
       await migrate(k, "up");
       expect(await count()).toBe("9");

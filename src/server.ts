@@ -2,9 +2,11 @@
 // chiều (không đổi không tương thích so với contract/baseline.json; phản hồi thật có đủ trường bắt buộc).
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { authenticate, login, type Principal } from "./auth.ts";
+import { authenticate, createUser, login, type Principal, ROLES } from "./auth.ts";
+import { Forbidden, requireRole } from "./authz.ts";
 import { createDb, type Db, withTenant } from "./db.ts";
 import { serveNotesUi } from "./notes-ui.ts";
+import { EMAIL_RE } from "./tenants.ts";
 
 const MAX_BODY = 64 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -132,6 +134,30 @@ const postLogin: Handler = async ({ db, loginSlots }, req) => {
   return [200, { token }];
 };
 
+const MIN_USER_PASSWORD = 12;
+
+const postUser: Handler = async ({ db }, req) => {
+  const who = await principal(db, req);
+  requireRole(who, "manager");
+  const body = await readJson(req);
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const role = ROLES.find((r) => r === body.role);
+  if (
+    !EMAIL_RE.test(email) ||
+    email.length > 320 ||
+    password.length < MIN_USER_PASSWORD ||
+    password.length > 1000 ||
+    !role
+  ) {
+    throw new HttpError(422, "invalid_input");
+  }
+  const taken = await db.selectFrom("users").select("id").where("email", "=", email).executeTakeFirst();
+  if (taken) throw new HttpError(409, "email_taken");
+  const id = await createUser(db, who.tenantId, email, password, role);
+  return [201, { id }];
+};
+
 const listNotes: Handler = async ({ db }, req) => {
   const who = await principal(db, req);
   const notes = await withTenant(db, who.tenantId, (tx) =>
@@ -173,6 +199,7 @@ const getNote: Handler = async ({ db }, req, id) => {
 
 function route(method: string, path: string): [Handler, string] | null {
   if (method === "POST" && path === "/v1/login") return [postLogin, ""];
+  if (method === "POST" && path === "/v1/users") return [postUser, ""];
   if (method === "GET" && path === "/v1/notes") return [listNotes, ""];
   if (method === "POST" && path === "/v1/notes") return [createNote, ""];
   const m = /^\/v1\/notes\/([^/]+)$/.exec(path);
@@ -224,6 +251,8 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
     } catch (err) {
       if (err instanceof HttpError) {
         send(res, err.status, { error: err.code }, err.headers);
+      } else if (err instanceof Forbidden) {
+        send(res, 403, { error: "forbidden" });
       } else {
         console.error(err);
         send(res, 500, { error: "internal" });

@@ -4,6 +4,8 @@
 import { type Generated, Kysely, PostgresDialect, sql, type Transaction } from "kysely";
 import pg from "pg";
 
+export type Role = "manager" | "accountant" | "teacher" | "parent";
+
 export interface Database {
   tenants: { id: string; name: string; created_at: Generated<Date> };
   users: {
@@ -11,6 +13,7 @@ export interface Database {
     tenant_id: string;
     email: string;
     password_hash: string;
+    role: Role;
     created_at: Generated<Date>;
   };
   sessions: {
@@ -54,10 +57,18 @@ export interface Database {
     tenant_id: Generated<string>;
     branch_id: string;
     course_id: string | null;
-    teacher_id: string | null;
     name: string;
     tuition_rule: unknown;
     active: Generated<boolean>;
+    created_at: Generated<Date>;
+  };
+  class_assignments: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    class_id: string;
+    teacher_id: string;
+    from_date: string;
+    to_date: string | null;
     created_at: Generated<Date>;
   };
   class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };

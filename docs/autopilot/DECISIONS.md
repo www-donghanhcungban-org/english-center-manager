@@ -72,3 +72,10 @@
 - Chọn: Đề xuất: Cloudflare Containers chạy image Node của gói + PostgreSQL có quản lý; chốt sau spike + ý kiến pháp lý Điều 20; đường lùi VPS tại Việt Nam (ADR-0001, proposed)
 - Lý do (tiêu chí chất lượng cuối): (1) Giữ PostgreSQL/RLS/transaction cho sổ công nợ; D1 không có transaction tương tác/RLS. Luật 91/2025 Đ20 có thể coi Cloudflare là chuyển dữ liệu xuyên biên giới → cần ý kiến pháp lý trước khi chốt. (2) Mã giai đoạn 1 không khoá nền tảng; đổi đích chỉ đổi deploy_<env>. (3) Containers chạy mã gói gần như nguyên vẹn, Workers phải viết lại lớp HTTP.
 - Đường lùi: ADR mới thay ADR-0001 chọn VPS tại Việt Nam hoặc Workers + Hyperdrive
+
+### D-011 · 2026-12-06T16:54:28+00:00 · Chốt các điểm hợp đồng API thu học phí còn mơ hồ do tác giả nghiệm thu nêu (20 điểm)?
+
+- Phương án: (1) Chốt theo cách hiểu chặt hơn và ghi vào hợp đồng v2 §8: giảm % cộng số học rồi áp một lần, source_ref không null, phiếu void vẫn chiếm chỗ, webhook thân sai 400, thứ tự lý do lệch cố định · (2) Để mơ hồ, tác giả tránh assert
+- Chọn: Chốt theo cách hiểu chặt hơn và ghi vào hợp đồng v2 §8: giảm % cộng số học rồi áp một lần, source_ref không null, phiếu void vẫn chiếm chỗ, webhook thân sai 400, thứ tự lý do lệch cố định
+- Lý do (tiêu chí chất lượng cuối): (1) Cách hiểu chặt hơn cho tiền: không tự tái cấp phiếu đã hủy, không cho credit thứ hai; mọi ca lệch đi qua người. (3) Test được: mỗi điểm trở thành quy ước máy kiểm. Luật giảm giá/làm tròn vẫn là mặc định chờ chủ trung tâm (Q-1).
+- Đường lùi: Sửa hợp đồng + acceptance amend với D-NNN mới và reviewer độc lập
