@@ -54,7 +54,7 @@ const ERRORS = {
   invalid_csv: "Tệp CSV không đọc được hoặc thiếu cột full_name, birth_date.",
   too_many_rows: "Tệp quá dài (tối đa 2000 dòng).",
   invalid_state: "Thao tác không phù hợp với trạng thái hiện tại.",
-  period_locked: "Ngày này đã khoá. Không sửa được số liệu của ngày đã khoá.",
+  period_locked: "Kỳ hoặc ngày này đã khoá. Không sửa được số liệu đã khoá.",
   conflict: "Dữ liệu đã tồn tại.",
   email_taken: "Email đã được dùng.",
   busy: "Dịch vụ đang bận. Vui lòng thử lại sau.",
@@ -1096,7 +1096,7 @@ const VIEWS = {
           el("h2", { text: "Khoá kỳ lương" }),
           el("p", {
             class: "muted",
-            text: "Chỉ khoá được tháng đã qua, khi mọi buổi đều có đơn giá và không ai bị âm. Sau khi khoá không sửa công hay phụ cấp của tháng này nữa.",
+            text: "Chỉ khoá được tháng đã qua, khi không còn buổi chờ xác nhận công, mọi buổi đều có đơn giá và không ai bị âm. Sau khi khoá không sửa công hay phụ cấp của tháng này nữa.",
           }),
           el("button", {
             type: "button",
@@ -1104,7 +1104,22 @@ const VIEWS = {
             text: `Khoá lương tháng ${month}`,
             onclick: () =>
               guarded(async () => {
-                await api(`/v1/payroll/${month}/lock`, {});
+                if (
+                  !confirm(
+                    `Khoá lương tháng ${month}? Sau khi khoá không sửa được công và phụ cấp của tháng này.`,
+                  )
+                )
+                  return;
+                try {
+                  await api(`/v1/payroll/${month}/lock`, {});
+                } catch (err) {
+                  if (err.code === "invalid_state") {
+                    throw new Error(
+                      "Chưa khoá được: kiểm tra tháng đã kết thúc chưa, còn buổi chờ xác nhận công, buổi chưa có đơn giá, lương âm, hoặc tháng không có buổi dạy nào.",
+                    );
+                  }
+                  throw err;
+                }
                 await show("payroll");
                 report("Đã khoá kỳ lương.");
               }),
@@ -1116,6 +1131,10 @@ const VIEWS = {
       "form",
       { class: "card", method: "post" },
       el("h2", { text: "Đơn giá một buổi dạy" }),
+      el("p", {
+        class: "muted",
+        text: "Khai lại cùng ngày áp dụng sẽ thay số tiền (khi chưa có kỳ lương nào từ tháng đó bị khoá).",
+      }),
     );
     const [rtl, rts] = field("pr-teacher", "Giáo viên", { tag: "select" });
     options(rts);

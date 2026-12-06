@@ -439,7 +439,20 @@ describe("contract khi chạy", () => {
       { rate_vnd: 150000, effective_from: "2020-01-01" },
       201,
     );
-    await check("/v1/teachers/{id}/rates", "post", rt, { rate_vnd: 1, effective_from: "2020-01-01" }, 409);
+    await check(
+      "/v1/teachers/{id}/rates",
+      "post",
+      rt,
+      { rate_vnd: 160000, effective_from: "2020-01-01" },
+      200,
+    ); // cùng ngày: sửa số tiền
+    await check(
+      "/v1/teachers/{id}/rates",
+      "post",
+      rt,
+      { rate_vnd: 150000, effective_from: "2020-01-01" },
+      200,
+    );
     await check("/v1/teachers/{id}/rates", "get", rt, undefined, 200);
     await check("/v1/classes/{id}/sessions/{day}/confirm", "post", `${tp}/2026-01-05/confirm`, {}, 200);
     await check("/v1/payroll/{period}", "get", "/v1/payroll/2026-01", undefined, 200);
@@ -463,6 +476,21 @@ describe("contract khi chạy", () => {
     const rm = `/v1/payroll/2026-01/adjustments/${String(adj.id)}/remove`;
     await check("/v1/payroll/{period}/adjustments/{adjId}/remove", "post", rm, {}, 200);
     await check("/v1/payroll/{period}/adjustments/{adjId}/remove", "post", rm, {}, 404);
+    // còn buổi đã điểm danh chưa xác nhận công → từ chối khoá; xác nhận hết rồi mới khoá được
+    await check("/v1/payroll/{period}/lock", "post", "/v1/payroll/2026-01/lock", {}, 409);
+    const left = (
+      await call(base, "GET", "/v1/timesheet/pending?from=2026-01-01&to=2026-01-31", undefined, token)
+    ).json.items as { class_id: string; session_date: string }[];
+    expect(left.length).toBeGreaterThan(0);
+    for (const x of left) {
+      await check(
+        "/v1/classes/{id}/sessions/{day}/confirm",
+        "post",
+        `/v1/classes/${x.class_id}/sessions/${x.session_date}/confirm`,
+        { teacher_id: tch.id },
+        200,
+      );
+    }
     await check("/v1/payroll/{period}/lock", "post", "/v1/payroll/2099-01/lock", {}, 409);
     await check("/v1/payroll/{period}/lock", "post", "/v1/payroll/2026-01/lock", {}, 200);
     await check("/v1/payroll/{period}/lock", "post", "/v1/payroll/2026-01/lock", {}, 200);
@@ -473,6 +501,8 @@ describe("contract khi chạy", () => {
       { teacher_id: tch.id, kind: "allowance", label: "muộn", amount_vnd: 1 },
       409,
     );
+    await check("/v1/classes/{id}/sessions/{day}/unconfirm", "post", `${tp}/2026-01-05/unconfirm`, {}, 409); // kỳ đã khoá
+    await check("/v1/teachers/{id}/rates", "post", rt, { rate_vnd: 1, effective_from: "2020-01-01" }, 409); // đã có kỳ khoá từ tháng đó
     await check("/v1/payroll/{period}", "get", "/v1/payroll/2026-01", undefined, 200);
     // tài khoản ngân hàng + cổng phụ huynh (T-020)
     await check(

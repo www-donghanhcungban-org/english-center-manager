@@ -92,6 +92,7 @@ def payroll_flow(
         expect(page.locator("#status")).to_contain_text("Đã thêm khoản")
         expect(page.locator(".card", has_text=f"{name}:").locator("h2")).to_contain_text("650.000")
         axe_check(page, axe_source, "360px/lương (quản lý, bản nháp)")
+        page.once("dialog", lambda d: d.accept())
         page.get_by_role("button", name=f"Khoá lương tháng {month}").click()
         expect(page.locator("#status")).to_contain_text("Đã khoá kỳ lương")
         expect(page.locator("#view")).to_contain_text("Đã khoá lúc")
