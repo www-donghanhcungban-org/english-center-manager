@@ -132,6 +132,30 @@ export interface Database {
     label: string;
     created_at: Generated<Date>;
   };
+  bank_accounts: {
+    id: Generated<string>;
+    tenant_id: string;
+    provider: Generated<"sepay">;
+    account_number: string;
+    created_at: Generated<Date>;
+  };
+  bank_transactions: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    provider: Generated<"sepay">;
+    source: Generated<"webhook" | "statement_import" | "sepay_pull">;
+    provider_tx_id: string | null;
+    reference_code: string | null;
+    account_number: string | null;
+    direction: "in" | "out" | null;
+    amount_vnd: number | null;
+    content: string | null;
+    occurred_at: Date | null;
+    raw_body: string;
+    body_sha256: string;
+    match_status: Generated<"pending" | "matched" | "exception" | "ignored" | "invalid">;
+    received_at: Generated<Date>;
+  };
   class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };
   students: {
     id: Generated<string>;
