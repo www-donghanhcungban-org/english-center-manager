@@ -1,0 +1,74 @@
+# Nhật ký quyết định tự duyệt
+
+> Ghi bởi `xt.py loop decide`. Phiên chính tự duyệt điểm quyết định theo tiêu chí chất lượng cuối (`LOOP-STOP-018`, ADR-0008 của khung). Người xem lại bất cứ lúc nào; đổi ý → quyết định mới ghi "thay D-NNN", không sửa mục cũ. Chủ dự án quyết đề xuất "Khi chạy thật" bằng `xt.py loop decide-prod` (mục mới), không đổi nhãn dòng cũ.
+
+### D-001 · 2026-12-06T16:18:16+00:00 · Hồ sơ, gói ngành, gói starter và quy mô cho giai đoạn 1?
+
+- Phương án: (1) web-app + education, gói web-api-ts, quy mô S (MVP dữ liệu giả), ghép lại M trước khi có dữ liệu thật · (2) web-app + education + fintech, quy mô M ngay từ đầu · (3) Không dùng gói, tự dựng stack Cloudflare Workers + D1 từ đầu
+- Chọn: web-app + education, gói web-api-ts, quy mô S (MVP dữ liệu giả), ghép lại M trước khi có dữ liệu thật
+- Lý do (tiêu chí chất lượng cuối): (1) Đúng/an toàn: gói web-api-ts đã có cô lập tenant bằng RLS, đăng nhập, worker job lũy đẳng có test — đúng thứ vòng tiền và webhook cần. Ứng dụng không giữ/chuyển tiền (chỉ đọc giao dịch đến) nên gói fintech (ví, KYC) phần lớn không áp; các mục thanh toán lấy qua --feature payment. (3) S = 80 MUST làm được một người; M = 493 MUST là việc của giai đoạn 2. (mặc định khung — chưa chủ xác nhận)
+- Đường lùi: compose --profile web-app --industry education [--industry fintech] --scale M --out BLUEPRINT.md; trạng thái giữ theo ID
+
+### D-002 · 2026-12-06T16:18:17+00:00 · Ranh giới tenant?
+
+- Phương án: (1) Tenant = một trung tâm (thương hiệu); cơ sở/chi nhánh là thực thể trong tenant · (2) Tenant = một cơ sở · (3) Một tenant duy nhất, bỏ RLS
+- Chọn: Tenant = một trung tâm (thương hiệu); cơ sở/chi nhánh là thực thể trong tenant
+- Lý do (tiêu chí chất lượng cuối): (1) Học viên, công nợ, giáo viên dùng chung giữa các cơ sở của cùng trung tâm; RLS của gói giữ cô lập nếu sau này phục vụ nhiều trung tâm. (2) Giữ đường mở bán dạng SaaS. (mặc định khung — chưa chủ xác nhận)
+- Đường lùi: Thêm cột branch_id vào policy RLS nếu cần cô lập theo cơ sở
+
+### D-003 · 2026-12-06T16:18:17+00:00 · Biểu diễn tiền và công nợ?
+
+- Phương án: (1) Số nguyên đồng (VND, bigint), sổ công nợ append-only: phiếu thu = ghi nợ, thanh toán/giảm trừ = ghi có; số dư là dẫn xuất · (2) Cột so_du trên bảng học viên, cập nhật trực tiếp
+- Chọn: Số nguyên đồng (VND, bigint), sổ công nợ append-only: phiếu thu = ghi nợ, thanh toán/giảm trừ = ghi có; số dư là dẫn xuất
+- Lý do (tiêu chí chất lượng cuối): (1) Không mất dấu vết, đối soát được từng đồng, sửa sai bằng bút toán đảo chứ không sửa số; số nguyên tránh lỗi làm tròn. (3) Kiểm được bằng bất biến: tổng ghi nợ − tổng ghi có = số dư.
+- Đường lùi: Thêm bảng snapshot số dư để đọc nhanh; sổ vẫn là nguồn thật
+
+### D-004 · 2026-12-06T16:18:18+00:00 · Tích hợp SePay/Zalo/MISA ở giai đoạn 1 khi chưa có tài khoản thật?
+
+- Phương án: (1) Adapter + outbox; giai đoạn 1 dùng bộ giả lập tự host (webhook SePay giả theo đúng định dạng tài liệu, Zalo/MISA ghi vào outbox giả) · (2) Chờ chủ trung tâm đăng ký đủ tài khoản rồi mới code · (3) Gọi thẳng API thật từ handler
+- Chọn: Adapter + outbox; giai đoạn 1 dùng bộ giả lập tự host (webhook SePay giả theo đúng định dạng tài liệu, Zalo/MISA ghi vào outbox giả)
+- Lý do (tiêu chí chất lượng cuối): (1) Không gửi tin/hóa đơn thật khi chưa có ủy quyền (grant outbound_messages live=false). (2) Đổi giả lập → thật chỉ là đổi transport. (3) Outbox + worker lũy đẳng của gói chống gửi trùng. Mặc định tự host vì khoá chỉ chủ dự án có.
+- Đường lùi: Bật transport thật theo biến môi trường khi có khoá
+- Khi chạy thật (đề xuất, chủ dự án quyết ở G7): SePay (webhook API Key), Zalo ZNS qua OA đã xác thực, MISA meInvoice — chủ dự án đăng ký ở giai đoạn 2
+
+### D-005 · 2026-12-06T16:18:18+00:00 · Quy tắc tự gạch nợ từ giao dịch SePay?
+
+- Phương án: (1) Khớp theo mã thanh toán duy nhất của phiếu thu trong nội dung CK; đúng số tiền → gạch; thiếu/thừa/không mã/mã lạ/trùng → danh sách lệch cho kế toán · (2) Khớp mờ theo tên học viên/số điện thoại trong nội dung
+- Chọn: Khớp theo mã thanh toán duy nhất của phiếu thu trong nội dung CK; đúng số tiền → gạch; thiếu/thừa/không mã/mã lạ/trùng → danh sách lệch cho kế toán
+- Lý do (tiêu chí chất lượng cuối): (1) Cách hiểu chặt hơn: không bao giờ tự đoán khi tiền thật; mọi ca không chắc chắn đi qua người. Idempotent theo id giao dịch SePay. (mặc định khung — chưa chủ xác nhận cách xử lý tiền thừa/thiếu)
+- Đường lùi: Thêm luật gạch một phần theo cấu hình trung tâm sau khi chủ duyệt
+
+### D-006 · 2026-12-06T16:18:19+00:00 · Phạm vi giai đoạn 1 (MVP)?
+
+- Phương án: (1) Vòng tiền: danh mục → học phí tự sinh → công nợ → webhook SePay → tự gạch nợ/lệch → đối soát ngày; cộng điểm danh/chấm công; payroll là Should · (2) Làm đủ 8 khối trong sơ đồ cùng lúc
+- Chọn: Vòng tiền: danh mục → học phí tự sinh → công nợ → webhook SePay → tự gạch nợ/lệch → đối soát ngày; cộng điểm danh/chấm công; payroll là Should
+- Lý do (tiêu chí chất lượng cuối): (1) Vòng tiền là chỗ sai đắt nhất và là giá trị chính; (2) Zalo/MISA phụ thuộc tài khoản và duyệt mẫu bên ngoài nên để giai đoạn 2; KPI theo log truy cập cần cơ sở pháp lý (giám sát người lao động) nên để giai đoạn 3. (4) Chủ trung tâm thử được luồng thật trên dữ liệu giả sớm.
+- Đường lùi: Kéo F-008/F-009 lên giai đoạn 1 khi tài khoản sẵn sàng
+
+### D-007 · 2026-12-06T16:18:19+00:00 · merge_hard_exceptions trong giai đoạn 1?
+
+- Phương án: (1) Giữ auto khi chỉ có dữ liệu giả; chuyển human trước khi nạp dữ liệu thật (điều kiện vào giai đoạn 2) · (2) Đặt human ngay
+- Chọn: Giữ auto khi chỉ có dữ liệu giả; chuyển human trước khi nạp dữ liệu thật (điều kiện vào giai đoạn 2)
+- Lý do (tiêu chí chất lượng cuối): (1) Giai đoạn 1 không có tiền/dữ liệu thật; logic tiền được giữ bởi test bất biến sổ cái + nghiệm thu khoá. (5) Một người làm, merge tay mọi PR chạm tiền làm chậm vòng phản hồi. Rủi ro được chấp nhận có hạn: trước stage 2 bắt buộc đổi.
+- Đường lùi: Sửa xt.yaml merge_hard_exceptions: human qua PR do người merge
+
+### D-008 · 2026-12-06T16:22:37+00:00 · Duyệt PLAN giai đoạn 1 (docs/autopilot/PLAN.md, 21 task, 8 lát)?
+
+- Phương án: (1) Duyệt: nghiệm thu khoá trước → danh mục/phân quyền → sổ công nợ/học phí → SePay → đối soát + E2E → điểm danh → lương/cổng phụ huynh (Should) → trình MVP · (2) Làm theo khối chức năng trong sơ đồ, không lát dọc, nghiệm thu sau
+- Chọn: Duyệt: nghiệm thu khoá trước → danh mục/phân quyền → sổ công nợ/học phí → SePay → đối soát + E2E → điểm danh → lương/cổng phụ huynh (Should) → trình MVP
+- Lý do (tiêu chí chất lượng cuối): (1) Nghiệm thu độc lập khoá trước khi code (factory bước 1) để 'xong' do máy nói; lõi tiền có bất biến trước khi có tiền vào. (2) Should cắt được mà không phá lát trước. (3) Mỗi task ≤ 1–2 ngày, Gate là lệnh test cụ thể, files: không giao trong cùng đợt (plan waves: 8 đợt, 0 chặn). Luật học phí/lương là mặc định chờ Q-1/Q-2.
+- Đường lùi: Viết PLAN-<đợt>.md mới; task chưa làm mang theo cùng ID
+
+### D-009 · 2026-12-06T16:32:06+00:00 · Cách xác thực webhook SePay?
+
+- Phương án: (1) HMAC-SHA256 trên raw body (X-SePay-Signature sha256=hex của HMAC(secret, '{timestamp}.{raw_body}'), X-SePay-Timestamp lệch ≤ 300 s), so sánh hằng thời gian · (2) API Key trong header Authorization: Apikey <key> · (3) OAuth 2.0 client_credentials
+- Chọn: HMAC-SHA256 trên raw body (X-SePay-Signature sha256=hex của HMAC(secret, '{timestamp}.{raw_body}'), X-SePay-Timestamp lệch ≤ 300 s), so sánh hằng thời gian
+- Lý do (tiêu chí chất lượng cuối): (1) SePay khuyến nghị HMAC (xác minh 2026-12-06, developer.sepay.vn/vi/sepay-webhooks/xac-thuc); API Key chỉ xác minh nguồn, không chống sửa payload; timestamp chặn phát lại. (3) Đơn giản hơn OAuth (không phải dựng token endpoint).
+- Đường lùi: Thêm chế độ API Key qua cấu hình nếu tài khoản SePay không bật được HMAC
+
+### D-010 · 2026-12-06T16:32:07+00:00 · Đích triển khai giai đoạn 2?
+
+- Phương án: (1) Đề xuất: Cloudflare Containers chạy image Node của gói + PostgreSQL có quản lý; chốt sau spike + ý kiến pháp lý Điều 20; đường lùi VPS tại Việt Nam (ADR-0001, proposed) · (2) Workers + Hyperdrive + PostgreSQL · (3) Workers + D1 · (4) VPS tại Việt Nam ngay từ đầu
+- Chọn: Đề xuất: Cloudflare Containers chạy image Node của gói + PostgreSQL có quản lý; chốt sau spike + ý kiến pháp lý Điều 20; đường lùi VPS tại Việt Nam (ADR-0001, proposed)
+- Lý do (tiêu chí chất lượng cuối): (1) Giữ PostgreSQL/RLS/transaction cho sổ công nợ; D1 không có transaction tương tác/RLS. Luật 91/2025 Đ20 có thể coi Cloudflare là chuyển dữ liệu xuyên biên giới → cần ý kiến pháp lý trước khi chốt. (2) Mã giai đoạn 1 không khoá nền tảng; đổi đích chỉ đổi deploy_<env>. (3) Containers chạy mã gói gần như nguyên vẹn, Workers phải viết lại lớp HTTP.
+- Đường lùi: ADR mới thay ADR-0001 chọn VPS tại Việt Nam hoặc Workers + Hyperdrive
