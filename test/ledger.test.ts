@@ -99,7 +99,7 @@ describe("số dư dẫn xuất", () => {
 });
 
 describe("tiền là số nguyên đồng dương", () => {
-  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53, 9007199254740993])(
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53, Number.MAX_SAFE_INTEGER + 2])(
     "từ chối %s",
     async (v) => {
       await expect(
