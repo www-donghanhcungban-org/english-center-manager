@@ -220,6 +220,7 @@ describe("migration", () => {
         "guardians",
         "job_effects",
         "jobs",
+        "ledger_entries",
         "notes",
         "student_guardians",
         "student_profiles",
