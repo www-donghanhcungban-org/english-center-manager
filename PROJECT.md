@@ -114,9 +114,13 @@ Tổng nỗ lực Must / tổng: ≈ 12–24 / 32–58 ngày ≈ 40% (≤ 60%).
 
 | Văn bản (số hiệu đầy đủ) | Hiệu lực | URL | Ghi chú "kiểm tra văn bản sửa đổi" |
 |---|---|---|---|
-| Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 | xem tài liệu nghiên cứu | xem tài liệu nghiên cứu | đồng ý của người đại diện cho trẻ em; dữ liệu người lao động |
-| Nghị định 356/2025/NĐ-CP hướng dẫn Luật BVDLCN | xem tài liệu nghiên cứu | xem tài liệu nghiên cứu | kiểm số điều trước khi trích |
-| Nghị định 123/2020/NĐ-CP về hóa đơn, chứng từ (sửa đổi bởi NĐ 70/2025/NĐ-CP) | xem tài liệu nghiên cứu | xem tài liệu nghiên cứu | thời điểm lập hóa đơn học phí; thuế GTGT dịch vụ giáo dục |
+| Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 | 01/01/2026 | https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2025/6/45578/57730-1-2025971-97291-2025-qh15.pdf | Đ9 đồng ý theo từng mục đích; Đ20 chuyển dữ liệu xuyên biên giới (gồm dùng nền tảng ngoài lãnh thổ, hồ sơ 60 ngày, không miễn DN nhỏ); Đ23 báo vi phạm 72 giờ; Đ24 trẻ em — cha mẹ thực hiện quyền; Đ25 người lao động phải biết rõ biện pháp thu dữ liệu |
+| Nghị định 356/2025/NĐ-CP (thay NĐ 13/2023) | 01/01/2026 | https://congbaocdn.chinhphu.vn/180507251028987904/2026/1/17/356signed-1768638052103952849513.pdf | Đ4 dữ liệu nhạy cảm gồm lịch sử giao dịch tài khoản ngân hàng, dữ liệu theo dõi hành vi; Đ6 lưu bằng chứng đồng ý; Đ12 hợp đồng với nhà cung cấp cloud |
+| Nghị định 123/2020/NĐ-CP sửa đổi bởi NĐ 70/2025/NĐ-CP | NĐ 70: 01/06/2025 | https://datafiles.chinhphu.vn/cpp/files/vbpq/2025/3/70-nd-cp.signed.pdf | Dịch vụ thu tiền trước → lập hóa đơn tại thời điểm thu tiền |
+| Thông tư 32/2025/TT-BTC | 01/06/2025 | https://chinhphu.vn/?pageid=27160&docid=213855 | Thay TT 78/2021 — (chưa xác minh toàn văn) |
+| Luật Thuế GTGT số 48/2024/QH15 (đã sửa đổi) | 01/07/2025 | https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/02/12-vbhn-vpqh.pdf | Đ5 k13 dạy học không chịu thuế GTGT — điều kiện giấy phép Sở GD&ĐT cho trung tâm ngoại ngữ (chưa xác minh) |
+
+Chi tiết và phần chưa xác minh: `docs/research/2026-12-06-tich-hop-va-kha-thi.md` §4 (kiểm 2026-12-06).
 
 - DPIA: bắt buộc trước giai đoạn 2 (`docs/DPIA.md` theo mẫu `.xtemplates/framework/templates/DPIA.md`) — dữ liệu trẻ em + dữ liệu lương.
 
@@ -136,6 +140,7 @@ Tổng nỗ lực Must / tổng: ≈ 12–24 / 32–58 ngày ≈ 40% (≤ 60%).
 | Luật học phí/lương của trung tâm mô tả được thành quy tắc rõ ràng | Phỏng vấn kế toán + lấy 3 tháng bảng tính thật (ẩn danh) làm ca test | trước lát 2 | RK-001 |
 | Chủ trung tâm đăng ký được Zalo OA xác thực + mẫu ZNS và tài khoản MISA | Chủ dự án bắt đầu thủ tục song song với GĐ1 | trước GĐ2 | RK-003 |
 | Một người vibe code đủ chất lượng cho hệ thống có tiền | Cổng máy: test bất biến, nghiệm thu khoá, blueprint, review PR; trình MVP cho chủ thử | mỗi lát | RK-004 |
+| Triển khai trên Cloudflare chấp nhận được về pháp lý (Luật 91/2025 Đ20) | Ý kiến luật sư + hồ sơ chuyển dữ liệu xuyên biên giới; đường lùi VPS trong nước | trước GĐ2 | RK-005, ADR-0001 |
 
 - Ràng buộc cứng: GitHub + Cloudflare (chủ dự án chọn); SePay, Zalo, MISA là tích hợp bắt buộc.
 - Hạn thật (có hậu quả ngoài): chưa có · Hạn mong muốn: chưa có.
@@ -153,6 +158,8 @@ Tổng nỗ lực Must / tổng: ≈ 12–24 / 32–58 ngày ≈ 40% (≤ 60%).
 - [ ] Q-1 Luật học phí: thu theo tháng, theo khoá hay theo buổi? Nghỉ có phép có trừ/bù không? Giảm trừ anh chị em, học bổng, đóng trước nhiều tháng? — [chặn lát 2] — tạm theo mặc định trong SPEC-thu-hoc-phi
 - [ ] Q-2 Luật lương giáo viên: đơn giá theo buổi/giờ/lớp? Phụ cấp, thưởng, phạt đi muộn? Giáo viên nước ngoài có khác? — [chặn lát 4]
 - [ ] Q-3 Tiền thừa/thiếu khi chuyển khoản: giữ làm số dư trả trước, hay luôn vào danh sách lệch? — [không chặn] — tạm: luôn vào danh sách lệch (D-005)
-- [ ] Q-4 Thời điểm xuất hóa đơn điện tử cho học phí và mẫu hóa đơn đang dùng trên MISA? — [không chặn GĐ1]
+- [ ] Q-4 Mẫu/loại hóa đơn đang dùng trên MISA (HĐ GTGT "KCT" hay hóa đơn bán hàng)? NĐ 70/2025: học phí thu trước phải lập hóa đơn tại thời điểm thu tiền — [không chặn GĐ1]
 - [ ] Q-5 KPI giáo viên gồm những chỉ số nào; có cần theo dõi log truy cập không, và đã thông báo cho giáo viên chưa? — [không chặn GĐ1]
 - [ ] Q-6 Bao nhiêu cơ sở, học viên, giáo viên hiện tại? (để chọn gói Cloudflare/Postgres và ước chi phí) — [không chặn]
+- [ ] Q-7 Trung tâm là doanh nghiệp hay hộ kinh doanh, có giấy phép Sở GD&ĐT không? Chấp nhận lập hồ sơ chuyển dữ liệu xuyên biên giới khi dùng Cloudflare, hay muốn máy chủ đặt tại Việt Nam? — [chặn GĐ2] — ADR-0001
+- [ ] Q-8 Tiền tố mã thanh toán thống nhất với SePay: mặc định `HP` + 7 ký tự số và chữ — [không chặn] — SPEC §4

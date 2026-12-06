@@ -14,7 +14,8 @@
 ## Quyết định
 - 2026-12-06 D-001…D-007: hồ sơ/quy mô, tenant, mô hình tiền, tích hợp giả lập, quy tắc khớp, phạm vi MVP, merge — `docs/autopilot/DECISIONS.md`
 - 2026-12-06 D-008: duyệt PLAN giai đoạn 1 — `docs/autopilot/PLAN.md`
-- 2026-12-06 Triển khai: `docs/adr/0001-trien-khai-cloudflare.md`
+- 2026-12-06 D-009 webhook SePay xác thực HMAC-SHA256; D-010 + ADR-0001 (proposed): đích GĐ2 Cloudflare Containers, chốt sau spike + ý kiến pháp lý Luật 91/2025 Đ20 — `docs/adr/0001-trien-khai-cloudflare.md`
+- 2026-12-06 Nghiên cứu + đánh giá khả thi: `docs/research/2026-12-06-tich-hop-va-kha-thi.md`
 - Nợ kỹ thuật chấp nhận: `merge_hard_exceptions: auto` trong giai đoạn 1 — lý do: chỉ dữ liệu giả — hạn trả: trước khi nạp dữ liệu thật (D-007)
 
 ## Bàn giao phiên
@@ -22,4 +23,4 @@
 - Lệnh kiểm nhanh: `python3 .xtemplates/scripts/xt.py plan waves --plan docs/autopilot/PLAN.md --max 4` → exit 0 lúc 16:35 (21 task, 8 đợt)
 - Đang chặn: không
 - Việc dở chưa commit: không
-- Câu hỏi cần người: Q-1…Q-6 trong `PROJECT.md` §10 — hỏi chủ trung tâm
+- Câu hỏi cần người: Q-1…Q-8 trong `PROJECT.md` §10 — hỏi chủ trung tâm (Q-7 cần luật sư/kế toán)

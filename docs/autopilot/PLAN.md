@@ -67,13 +67,13 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 - [ ] `T-010` API + UI kế toán: chạy sinh học phí kỳ, xem phiếu, công nợ theo học viên, tuổi nợ (F-003; sau: T-006, T-009; files: src/billing-api.ts, src/app-ui/billing/, test/billing-api.test.ts) — Gate: `pnpm test test/billing-api.test.ts`
 
 ### Lát 3 — SePay & tự gạch nợ (F-004)
-- [ ] `T-011` Endpoint `POST /v1/webhooks/sepay`: xác thực khoá bằng so sánh hằng thời gian, giới hạn kích thước, lưu bản thô, lũy đẳng theo id giao dịch SePay, phản hồi đúng định dạng thành công SePay yêu cầu (F-004, S-005, S-006; sau: T-001; topo: review; files: src/sepay/webhook.ts, src/migrations/0011_bank_tx.ts, test/sepay-webhook.test.ts) — Gate: `pnpm test test/sepay-webhook.test.ts`
+- [ ] `T-011` Endpoint `POST /v1/webhooks/sepay`: xác thực HMAC-SHA256 trên raw body (`X-SePay-Signature`, `X-SePay-Timestamp` ±300 s, so sánh hằng thời gian — D-009), giới hạn kích thước, lưu bền bản thô rồi mới trả HTTP 200 + `{"success": true}`, lũy đẳng theo id giao dịch SePay (trùng vẫn trả thành công) (F-004, S-005, S-006; sau: T-001; topo: review; files: src/sepay/webhook.ts, src/migrations/0011_bank_tx.ts, test/sepay-webhook.test.ts) — Gate: `pnpm test test/sepay-webhook.test.ts`
 - [ ] `T-012` Bộ khớp: trích mã thanh toán từ nội dung, đúng số tiền → ghi có + đóng phiếu; thiếu/thừa/không mã/mã lạ/phiếu đã đóng → tạo mục lệch; an toàn khi gửi trùng và đồng thời (D-005, S-001, S-002, S-007; sau: T-009, T-011; exec: deep; files: src/matching.ts, test/matching.test.ts) — Gate: `pnpm test test/matching.test.ts`
 - [ ] `T-013` Giả lập SePay cho dev: `scripts/sepay-sim.ts` gửi payload đúng định dạng tài liệu (tham số mã, số tiền, nội dung tự do) (F-004; sau: T-011; files: scripts/sepay-sim.ts, test/sepay-sim.test.ts) — Gate: `pnpm test test/sepay-sim.test.ts`
 
 ### Lát 4 — Đối soát & E2E (F-005)
 - [ ] `T-014` Danh sách giao dịch lệch: gán tay vào phiếu, tách một giao dịch cho nhiều phiếu, đánh dấu "hoàn tiền ngoài hệ thống", ghi chú; nhật ký người thao tác (F-005, S-002; sau: T-012; topo: review; files: src/exceptions.ts, src/app-ui/exceptions/, test/exceptions.test.ts) — Gate: `pnpm test test/exceptions.test.ts`
-- [ ] `T-015` Đối soát ngày theo giờ Việt Nam: job worker chốt ngày, tổng tiền vào = đã gạch + lệch đang mở + lệch đã xử lý; báo cáo + khoá ngày (F-005, S-008; sau: T-012; files: src/reconciliation.ts, src/migrations/0012_reconciliation.ts, test/reconciliation.test.ts) — Gate: `pnpm test test/reconciliation.test.ts`
+- [ ] `T-015` Đối soát ngày theo giờ Việt Nam: job worker chốt ngày, tổng tiền vào = đã gạch + lệch đang mở + lệch đã xử lý; nhập sao kê CSV để bù giao dịch bị lỡ webhook, chống tính trùng chéo nguồn; báo cáo + khoá ngày (F-005, S-008, S-009; sau: T-012; files: src/reconciliation.ts, src/migrations/0012_reconciliation.ts, test/reconciliation.test.ts) — Gate: `pnpm test test/reconciliation.test.ts`
 - [ ] `T-016` E2E trình duyệt luồng A (thu tự động) và B (lệch → gán tay), phiên mới đọc lại; axe trên các màn kế toán (R-001, R-002; sau: T-010, T-013, T-014, T-015; files: tests_e2e/) — Gate: `bash tests_e2e/preview.sh`
 
 ### Lát 5 — Điểm danh & chấm công (F-006)
@@ -91,9 +91,10 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 | Việc | Bên ngoài | Ngày cam kết | Kế hoạch B |
 |---|---|---|---|
 | Luật học phí, luật lương, 3 tháng bảng tính mẫu (ẩn danh) | Chủ trung tâm / kế toán | trước Lát 2 | dùng mặc định trong SPEC, ghi D-NNN, trình xác nhận khi submit |
-| Tài khoản SePay + liên kết ngân hàng + khoá webhook | Chủ trung tâm | trước GĐ2 | giả lập (D-004) |
-| Zalo OA xác thực + mẫu ZNS được duyệt + nạp ví ZCA | Chủ trung tâm | trước GĐ2 | gửi email/SMS hoặc chỉ cổng phụ huynh |
-| MISA meInvoice (tài khoản, chữ ký số, đăng ký tích hợp) | Chủ trung tâm / MISA | trước GĐ2 | xuất file Excel nhập MISA thủ công |
+| Tài khoản SePay gói có API (STARTUP từ 120.000đ/tháng) + liên kết ngân hàng của pháp nhân + secret HMAC + tiền tố mã `HP` | Chủ trung tâm | trước GĐ2 | giả lập (D-004) |
+| Zalo OA xác thực + tài khoản ZBS nạp trước + AppID + mẫu tin duyệt (2–3 ngày làm việc/mẫu) | Chủ trung tâm | trước GĐ2 | gửi email/SMS hoặc chỉ cổng phụ huynh |
+| MISA meInvoice (hợp đồng, chữ ký số) + ứng dụng trên MISA Developer Portal (cần GPKD, chờ duyệt) + AMIS Kế toán | Chủ trung tâm / MISA | trước GĐ2 | xuất file Excel nhập MISA thủ công |
+| Ý kiến pháp lý: chuyển dữ liệu xuyên biên giới khi dùng Cloudflare (Luật 91/2025 Điều 20), loại hóa đơn học phí | Luật sư / kế toán | trước GĐ2 | VPS đặt tại Việt Nam (ADR-0001) |
 | Tài khoản Cloudflare + tên miền | Chủ trung tâm | trước GĐ2 | Docker Compose trên VPS |
 
 ## Ước lượng

@@ -58,3 +58,17 @@
 - Chọn: Duyệt: nghiệm thu khoá trước → danh mục/phân quyền → sổ công nợ/học phí → SePay → đối soát + E2E → điểm danh → lương/cổng phụ huynh (Should) → trình MVP
 - Lý do (tiêu chí chất lượng cuối): (1) Nghiệm thu độc lập khoá trước khi code (factory bước 1) để 'xong' do máy nói; lõi tiền có bất biến trước khi có tiền vào. (2) Should cắt được mà không phá lát trước. (3) Mỗi task ≤ 1–2 ngày, Gate là lệnh test cụ thể, files: không giao trong cùng đợt (plan waves: 8 đợt, 0 chặn). Luật học phí/lương là mặc định chờ Q-1/Q-2.
 - Đường lùi: Viết PLAN-<đợt>.md mới; task chưa làm mang theo cùng ID
+
+### D-009 · 2026-12-06T16:32:06+00:00 · Cách xác thực webhook SePay?
+
+- Phương án: (1) HMAC-SHA256 trên raw body (X-SePay-Signature sha256=hex của HMAC(secret, '{timestamp}.{raw_body}'), X-SePay-Timestamp lệch ≤ 300 s), so sánh hằng thời gian · (2) API Key trong header Authorization: Apikey <key> · (3) OAuth 2.0 client_credentials
+- Chọn: HMAC-SHA256 trên raw body (X-SePay-Signature sha256=hex của HMAC(secret, '{timestamp}.{raw_body}'), X-SePay-Timestamp lệch ≤ 300 s), so sánh hằng thời gian
+- Lý do (tiêu chí chất lượng cuối): (1) SePay khuyến nghị HMAC (xác minh 2026-12-06, developer.sepay.vn/vi/sepay-webhooks/xac-thuc); API Key chỉ xác minh nguồn, không chống sửa payload; timestamp chặn phát lại. (3) Đơn giản hơn OAuth (không phải dựng token endpoint).
+- Đường lùi: Thêm chế độ API Key qua cấu hình nếu tài khoản SePay không bật được HMAC
+
+### D-010 · 2026-12-06T16:32:07+00:00 · Đích triển khai giai đoạn 2?
+
+- Phương án: (1) Đề xuất: Cloudflare Containers chạy image Node của gói + PostgreSQL có quản lý; chốt sau spike + ý kiến pháp lý Điều 20; đường lùi VPS tại Việt Nam (ADR-0001, proposed) · (2) Workers + Hyperdrive + PostgreSQL · (3) Workers + D1 · (4) VPS tại Việt Nam ngay từ đầu
+- Chọn: Đề xuất: Cloudflare Containers chạy image Node của gói + PostgreSQL có quản lý; chốt sau spike + ý kiến pháp lý Điều 20; đường lùi VPS tại Việt Nam (ADR-0001, proposed)
+- Lý do (tiêu chí chất lượng cuối): (1) Giữ PostgreSQL/RLS/transaction cho sổ công nợ; D1 không có transaction tương tác/RLS. Luật 91/2025 Đ20 có thể coi Cloudflare là chuyển dữ liệu xuyên biên giới → cần ý kiến pháp lý trước khi chốt. (2) Mã giai đoạn 1 không khoá nền tảng; đổi đích chỉ đổi deploy_<env>. (3) Containers chạy mã gói gần như nguyên vẹn, Workers phải viết lại lớp HTTP.
+- Đường lùi: ADR mới thay ADR-0001 chọn VPS tại Việt Nam hoặc Workers + Hyperdrive
