@@ -2,31 +2,21 @@
 // chiều (không đổi không tương thích so với contract/baseline.json; phản hồi thật có đủ trường bắt buộc).
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { authenticate, createUser, login, type Principal, ROLES } from "./auth.ts";
+import { serveAppUi } from "./app-ui.ts";
+import { createUser, login, ROLES } from "./auth.ts";
 import { Forbidden, requireRole } from "./authz.ts";
+import { catalogRoute } from "./catalog-api.ts";
 import { createDb, type Db, withTenant } from "./db.ts";
+import { HttpError, principal, readJson } from "./http.ts";
 import { serveNotesUi } from "./notes-ui.ts";
 import { EMAIL_RE } from "./tenants.ts";
 
-const MAX_BODY = 64 * 1024;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // Số `POST /v1/login` chạy scrypt cùng lúc (mỗi lần ~128 MiB + ~0,3 s trên threadpool libuv dùng chung với DNS/fs):
 // đầy → 503 `busy` + `retry-after`, không xếp hàng vô hạn (AUD-SEC-532). Ghi đè: env LOGIN_CONCURRENCY.
 export const DEFAULT_LOGIN_CONCURRENCY = 2;
 const RETRY_AFTER_S = "1";
-
-class HttpError extends Error {
-  readonly status: number;
-  readonly code: string;
-  readonly headers: Record<string, string>;
-  constructor(status: number, code: string, headers: Record<string, string> = {}) {
-    super(code);
-    this.status = status;
-    this.code = code;
-    this.headers = headers;
-  }
-}
 
 // Semaphore không chờ: `tryAcquire` trả false khi đầy (người gọi trả 503 ngay), `release` gọi đúng một lần mỗi lần lấy.
 export class Slots {
@@ -66,37 +56,6 @@ function send(
     "x-content-type-options": "nosniff",
   });
   res.end(data);
-}
-
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
-  let size = 0;
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length;
-    if (size > MAX_BODY) {
-      throw new HttpError(413, "body_too_large");
-    }
-    chunks.push(chunk as Buffer);
-  }
-  try {
-    const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    if (value && typeof value === "object" && !Array.isArray(value)) {
-      return value as Record<string, unknown>;
-    }
-  } catch {
-    // rơi xuống lỗi chung
-  }
-  throw new HttpError(400, "invalid_json");
-}
-
-async function principal(db: Db, req: IncomingMessage): Promise<Principal> {
-  const auth = req.headers.authorization ?? "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  const who = token ? await authenticate(db, token) : null;
-  if (!who) {
-    throw new HttpError(401, "unauthorized");
-  }
-  return who;
 }
 
 function text(body: Record<string, unknown>, key: string, max: number): string {
@@ -225,21 +184,33 @@ export function loginConcurrencyFromEnv(env: NodeJS.ProcessEnv = process.env): n
 }
 
 export interface AppOptions {
+  now?: () => Date; // đồng hồ (test); mặc định giờ hệ thống
   loginConcurrency?: number;
   buildDigest?: string;
   liveAssets?: boolean;
 }
 
 export function createApp(db: Db, opts: AppOptions = {}): Server {
+  const now = opts.now ?? (() => new Date());
+  // Ngày theo giờ Việt Nam (UTC+7, không có giờ mùa hè) — ngày sinh/ngày học/ngày hiệu lực của phân quyền tính theo ngày này.
+  const today = () => new Date(now().getTime() + 7 * 3600_000).toISOString().slice(0, 10);
   const ctx: Ctx = { db, loginSlots: new Slots(opts.loginConcurrency ?? loginConcurrencyFromEnv()) };
   return createServer(async (req, res) => {
     // Mọi bước, kể cả parse URL, nằm trong try: llhttp nhận request-target mà WHATWG URL không parse được
     // (`GET http://[::1 HTTP/1.1`) — lỗi lọt ra ngoài handler async là unhandled rejection, Node thoát.
     try {
       const path = parsePath(req.url);
+      if (serveAppUi(req.method, path, res, opts.liveAssets)) return;
       if (serveNotesUi(req.method, path, res, opts.liveAssets)) return;
       if (req.method === "GET" && path === "/healthz") {
         send(res, 200, { status: "ok", ...(opts.buildDigest ? { digest: opts.buildDigest } : {}) });
+        return;
+      }
+      const catalog = catalogRoute(req.method ?? "", path);
+      if (catalog) {
+        const who = await principal(db, req);
+        const [status, body] = await catalog[0]({ db, today }, req, who, catalog[1]);
+        send(res, status, body);
         return;
       }
       const found = route(req.method ?? "", path);

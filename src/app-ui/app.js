@@ -1,0 +1,459 @@
+// Khung ứng dụng: đăng nhập, menu theo vai trò (từ /v1/me), danh mục. Mọi chữ do máy chủ trả về đi qua textContent.
+const $ = (id) => document.getElementById(id);
+const statusLine = $("status");
+let token = "";
+let me = null;
+
+const MENUS = {
+  manager: ["students", "classes", "branches", "teachers", "users"],
+  accountant: ["students", "classes"],
+  teacher: ["classes", "students"],
+  parent: ["students"],
+};
+const ROLE_LABEL = { manager: "Quản lý", accountant: "Kế toán", teacher: "Giáo viên", parent: "Phụ huynh" };
+const TITLES = {
+  students: {
+    manager: "Học viên",
+    accountant: "Học viên",
+    teacher: "Học viên của tôi",
+    parent: "Con của tôi",
+  },
+  classes: { manager: "Lớp học", accountant: "Lớp học", teacher: "Lớp của tôi", parent: "Lớp của con" },
+  branches: { manager: "Cơ sở" },
+  teachers: { manager: "Giáo viên" },
+  users: { manager: "Tài khoản" },
+};
+const STATUS_LABEL = { active: "Đang học", pending: "Chờ người đại diện", inactive: "Đã nghỉ" };
+const RULE_LABEL = { monthly: "Theo tháng", course: "Trọn khoá", per_session: "Theo buổi" };
+const ERRORS = {
+  unauthorized: "Phiên đã hết hạn. Hãy đăng nhập lại.",
+  forbidden: "Bạn không có quyền thực hiện việc này.",
+  not_found: "Không tìm thấy.",
+  invalid_input: "Dữ liệu chưa hợp lệ. Hãy kiểm tra lại các ô.",
+  invalid_csv: "Tệp CSV không đọc được hoặc thiếu cột full_name, birth_date.",
+  too_many_rows: "Tệp quá dài (tối đa 2000 dòng).",
+  invalid_state: "Thao tác không phù hợp với trạng thái hiện tại.",
+  conflict: "Dữ liệu đã tồn tại.",
+  email_taken: "Email đã được dùng.",
+  busy: "Dịch vụ đang bận. Vui lòng thử lại sau.",
+};
+const IMPORT_ERRORS = {
+  required: "bắt buộc",
+  too_long: "quá dài",
+  invalid_date: "ngày không hợp lệ (YYYY-MM-DD)",
+  out_of_range: "ngày ngoài phạm vi",
+  unknown_branch: "không có cơ sở này",
+  duplicate: "đã có học viên này",
+  wrong_column_count: "sai số cột",
+};
+
+function report(message, error = false) {
+  statusLine.textContent = message;
+  statusLine.classList.toggle("error", error);
+}
+
+function el(tag, props = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") node.className = v;
+    else if (k === "text") node.textContent = v;
+    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v);
+  }
+  node.append(...kids);
+  return node;
+}
+
+class ApiError extends Error {
+  constructor(status, code) {
+    super(ERRORS[code] ?? "Yêu cầu chưa hoàn tất. Vui lòng thử lại.");
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function api(path, body) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(path, {
+    method: body === undefined ? "GET" : "POST",
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "omit",
+    redirect: "error",
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && token) signOut("Phiên đã hết hạn. Hãy đăng nhập lại.");
+    throw new ApiError(res.status, json.error);
+  }
+  return json;
+}
+
+async function guarded(task, working = "Đang xử lý…") {
+  const buttons = document.querySelectorAll("button");
+  for (const b of buttons) b.disabled = true;
+  report(working);
+  try {
+    await task();
+  } catch (e) {
+    report(e instanceof TypeError ? "Mất kết nối. Hãy kiểm tra mạng và thử lại." : e.message, true);
+  } finally {
+    for (const b of buttons) b.disabled = false;
+  }
+}
+
+function signOut(message = "") {
+  token = "";
+  me = null;
+  $("login-form").reset();
+  $("view").replaceChildren();
+  $("menu").replaceChildren();
+  $("login-panel").hidden = false;
+  $("workspace").hidden = true;
+  $("who").hidden = true;
+  report(message, Boolean(message));
+}
+
+function table(headers, rows, emptyText) {
+  if (rows.length === 0) return el("p", { class: "muted", text: emptyText });
+  const head = el("tr", {}, ...headers.map((h) => el("th", { scope: "col", text: h })));
+  const body = rows.map((r) => el("tr", {}, ...r.map((c) => el("td", { text: String(c) }))));
+  return el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, ...body)));
+}
+
+function field(id, label, attrs = {}) {
+  const input =
+    attrs.tag === "select" ? el("select", { id }) : el(attrs.tag ?? "input", { id, ...attrs.attrs });
+  return [el("label", { for: id, text: label }), input];
+}
+
+function branchSelect(id, branches) {
+  const [label, select] = field(id, "Cơ sở", { tag: "select" });
+  select.append(...branches.map((b) => el("option", { value: b.id, text: b.name })));
+  return [label, select];
+}
+
+const VIEWS = {
+  async branches(view) {
+    const { items } = await api("/v1/branches");
+    const form = el(
+      "form",
+      { class: "card", method: "post" },
+      el("h2", { text: "Thêm cơ sở" }),
+      ...field("b-name", "Tên cơ sở", { attrs: { required: "", maxlength: "200" } }),
+      el("button", { type: "submit", class: "primary", text: "Thêm" }),
+    );
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      guarded(async () => {
+        await api("/v1/branches", { name: $("b-name").value.trim() });
+        await show("branches");
+        report("Đã thêm cơ sở.");
+      });
+    });
+    view.append(
+      form,
+      el(
+        "div",
+        { class: "card" },
+        table(
+          ["Cơ sở"],
+          items.map((b) => [b.name]),
+          "Chưa có cơ sở nào.",
+        ),
+      ),
+    );
+  },
+
+  async teachers(view) {
+    const { items } = await api("/v1/teachers");
+    const form = el(
+      "form",
+      { class: "card", method: "post" },
+      el("h2", { text: "Thêm giáo viên" }),
+      ...field("t-name", "Họ tên", { attrs: { required: "", maxlength: "200" } }),
+      el("button", { type: "submit", class: "primary", text: "Thêm" }),
+    );
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      guarded(async () => {
+        await api("/v1/teachers", { full_name: $("t-name").value.trim() });
+        await show("teachers");
+        report("Đã thêm giáo viên.");
+      });
+    });
+    view.append(
+      form,
+      el(
+        "div",
+        { class: "card" },
+        table(
+          ["Họ tên"],
+          items.map((t) => [t.full_name]),
+          "Chưa có giáo viên nào.",
+        ),
+      ),
+    );
+  },
+
+  async users(view) {
+    const form = el(
+      "form",
+      { class: "card", method: "post" },
+      el("h2", { text: "Tạo tài khoản" }),
+      ...field("u-email", "Email", {
+        attrs: { type: "email", required: "", maxlength: "320", autocomplete: "off" },
+      }),
+      ...field("u-pass", "Mật khẩu (từ 12 ký tự)", {
+        attrs: {
+          type: "password",
+          required: "",
+          minlength: "12",
+          maxlength: "1000",
+          autocomplete: "new-password",
+        },
+      }),
+    );
+    const [roleLabel, role] = field("u-role", "Vai trò", { tag: "select" });
+    role.append(...Object.entries(ROLE_LABEL).map(([v, t]) => el("option", { value: v, text: t })));
+    form.append(roleLabel, role, el("button", { type: "submit", class: "primary", text: "Tạo" }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      guarded(async () => {
+        await api("/v1/users", {
+          email: $("u-email").value.trim(),
+          password: $("u-pass").value,
+          role: role.value,
+        });
+        form.reset();
+        report("Đã tạo tài khoản.");
+      });
+    });
+    view.append(form);
+  },
+
+  async classes(view) {
+    const [{ items }, branches] = await Promise.all([
+      api("/v1/classes"),
+      me.role === "manager" ? api("/v1/branches") : { items: [] },
+    ]);
+    if (me.role === "manager") {
+      const form = el(
+        "form",
+        { class: "card", method: "post" },
+        el("h2", { text: "Thêm lớp" }),
+        ...branchSelect("c-branch", branches.items),
+        ...field("c-name", "Tên lớp", { attrs: { required: "", maxlength: "200" } }),
+      );
+      const [typeLabel, type] = field("c-type", "Cách tính học phí", { tag: "select" });
+      type.append(
+        ...Object.entries(RULE_LABEL)
+          .filter(([v]) => v !== "per_session")
+          .map(([v, t]) => el("option", { value: v, text: t })),
+      );
+      const [amountLabel, amount] = field("c-amount", "Số tiền (đồng)", {
+        attrs: { type: "number", min: "0", step: "1", required: "", inputmode: "numeric" },
+      });
+      const [monthsLabel, months] = field("c-months", "Số tháng của khoá", {
+        attrs: { type: "number", min: "1", max: "120", step: "1" },
+      });
+      monthsLabel.hidden = months.hidden = true;
+      type.addEventListener("change", () => {
+        monthsLabel.hidden = months.hidden = type.value !== "course";
+        months.required = type.value === "course";
+      });
+      const [sessLabel, sess] = field("c-sessions", "Ngày học (mỗi dòng một ngày, YYYY-MM-DD)", {
+        tag: "textarea",
+        attrs: { rows: "4" },
+      });
+      form.append(
+        typeLabel,
+        type,
+        amountLabel,
+        amount,
+        monthsLabel,
+        months,
+        sessLabel,
+        sess,
+        el("button", { type: "submit", class: "primary", text: "Thêm lớp" }),
+      );
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        guarded(async () => {
+          const value = Number($("c-amount").value);
+          const rule =
+            type.value === "course"
+              ? { type: "course", total_vnd: value, months: Number(months.value) }
+              : { type: "monthly", amount_vnd: value };
+          const sessions = sess.value.split(/\s+/).filter(Boolean);
+          await api("/v1/classes", {
+            branch_id: $("c-branch").value,
+            name: $("c-name").value.trim(),
+            tuition_rule: rule,
+            sessions,
+          });
+          await show("classes");
+          report("Đã thêm lớp.");
+        });
+      });
+      view.append(form);
+    }
+    const fmt = new Intl.NumberFormat("vi-VN");
+    const rows = items.map((c) => [
+      c.name,
+      RULE_LABEL[c.tuition_rule.type] ?? "",
+      `${fmt.format(c.tuition_rule.amount_vnd ?? c.tuition_rule.total_vnd ?? 0)} đ`,
+    ]);
+    view.append(el("div", { class: "card" }, table(["Lớp", "Học phí", "Số tiền"], rows, "Chưa có lớp nào.")));
+  },
+
+  async students(view) {
+    const { items } = await api("/v1/students");
+    if (me.role === "manager") {
+      const { items: branches } = await api("/v1/branches");
+      const form = el(
+        "form",
+        { class: "card", method: "post" },
+        el("h2", { text: "Thêm học viên" }),
+        ...branchSelect("s-branch", branches),
+        ...field("s-name", "Họ tên", { attrs: { required: "", maxlength: "200" } }),
+        ...field("s-birth", "Ngày sinh", { attrs: { type: "date", required: "" } }),
+        el("button", { type: "submit", class: "primary", text: "Thêm" }),
+      );
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        guarded(async () => {
+          const r = await api("/v1/students", {
+            branch_id: $("s-branch").value,
+            full_name: $("s-name").value.trim(),
+            birth_date: $("s-birth").value,
+          });
+          await show("students");
+          report(
+            r.status === "pending"
+              ? "Đã thêm. Học viên dưới 16 tuổi cần liên kết phụ huynh để kích hoạt."
+              : "Đã thêm học viên.",
+          );
+        });
+      });
+      const importCard = el(
+        "form",
+        { class: "card", method: "post" },
+        el("h2", { text: "Nhập từ CSV" }),
+        el("p", {
+          class: "muted",
+          text: "Cột bắt buộc: full_name, birth_date (YYYY-MM-DD); cột branch là tên cơ sở.",
+        }),
+        ...branchSelect("i-branch", branches),
+      );
+      const [csvLabel, csv] = field("i-csv", "Dán nội dung CSV", {
+        tag: "textarea",
+        attrs: { rows: "6", spellcheck: "false" },
+      });
+      const result = el("div", { id: "i-result", "aria-live": "polite" });
+      const showResult = (r, dry) => {
+        const box = $("i-result");
+        box.replaceChildren(
+          el("p", {
+            text: `${dry ? "Kiểm tra: " : "Đã nhập: "}${r.created} dòng hợp lệ, ${r.errors.length} dòng lỗi.`,
+          }),
+          r.errors.length
+            ? table(
+                ["Dòng", "Cột", "Lỗi"],
+                r.errors.map((x) => [x.row, x.field, IMPORT_ERRORS[x.error] ?? x.error]),
+                "",
+              )
+            : el("span"),
+        );
+      };
+      const run = (dry) =>
+        guarded(async () => {
+          const r = await api("/v1/students/import", {
+            csv: csv.value,
+            branch_id: $("i-branch").value,
+            dry_run: dry,
+          });
+          if (!dry) await show("students"); // tải lại danh sách rồi mới hiện kết quả (view dựng lại)
+          showResult(r, dry);
+          report(!dry && r.created > 0 ? `Đã nhập ${r.created} học viên.` : "");
+        });
+      importCard.append(
+        csvLabel,
+        csv,
+        el("button", { type: "button", text: "Kiểm tra trước", onclick: () => run(true) }),
+        el("button", { type: "submit", class: "primary", text: "Nhập" }),
+        result,
+      );
+      importCard.addEventListener("submit", (e) => {
+        e.preventDefault();
+        run(false);
+      });
+      view.append(el("div", { class: "grid" }, form, importCard));
+    }
+    const rows = items.map((s) => [s.full_name, s.birth_date, STATUS_LABEL[s.status] ?? s.status]);
+    view.append(
+      el(
+        "div",
+        { class: "card" },
+        table(
+          ["Họ tên", "Ngày sinh", "Trạng thái"],
+          rows,
+          me.role === "parent" ? "Chưa có con được liên kết với tài khoản này." : "Chưa có học viên nào.",
+        ),
+      ),
+    );
+  },
+};
+
+async function show(name) {
+  const view = $("view");
+  view.replaceChildren(el("h1", { text: TITLES[name][me.role] }));
+  for (const b of $("menu").children) b.toggleAttribute("aria-current", b.dataset.view === name);
+  for (const b of $("menu").children) if (b.dataset.view === name) b.setAttribute("aria-current", "page");
+  await VIEWS[name](view);
+}
+
+function openWorkspace() {
+  $("login-panel").hidden = true;
+  $("workspace").hidden = false;
+  $("who").hidden = false;
+  $("role-label").textContent = ROLE_LABEL[me.role];
+  const names = MENUS[me.role];
+  $("menu").replaceChildren(
+    ...names.map((n) =>
+      el("button", {
+        type: "button",
+        "data-view": n,
+        text: TITLES[n][me.role],
+        onclick: () => guarded(() => show(n), "Đang tải…").then(() => report("")),
+      }),
+    ),
+  );
+}
+
+$("login-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  guarded(async () => {
+    const r = await fetch("/v1/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: $("email").value.trim(), password: $("password").value }),
+      credentials: "omit",
+      redirect: "error",
+    });
+    if (r.status === 401) throw new Error("Email hoặc mật khẩu chưa đúng.");
+    if (!r.ok)
+      throw new Error(ERRORS[(await r.json().catch(() => ({}))).error] ?? "Đăng nhập chưa hoàn tất.");
+    token = (await r.json()).token;
+    $("password").value = "";
+    me = await api("/v1/me");
+    openWorkspace();
+    await show(MENUS[me.role][0]);
+    report("");
+  }, "Đang đăng nhập…");
+});
+$("logout").addEventListener("click", () => signOut("Đã đăng xuất."));
+const themeColor = getComputedStyle(document.documentElement).getPropertyValue("--surface-page").trim();
+document.querySelector("meta[name=theme-color]")?.setAttribute("content", themeColor);
