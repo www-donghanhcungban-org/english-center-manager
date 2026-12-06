@@ -2,27 +2,29 @@
 title: Blueprint dự án
 kind: blueprint
 profile: web-app
-industries: []
+industries: [education]
 extra: []
 scale: S
 generated: 2026-12-06
 backlog: BLUEPRINT-BACKLOG.md
+features: [auth, payment, pii]
 ---
 
 # Blueprint dự án
 
-> Sinh bởi `xt.py compose` ngày 2026-12-06 — hồ sơ **web-app**, ngành **(không)**, quy mô **S**.
+> Sinh bởi `xt.py compose` ngày 2026-12-06 — hồ sơ **web-app**, ngành **education**, quy mô **S**.
 > Trạng thái: `[ ]` chưa · `[x]` đạt kèm `— Kiểm: `<lệnh chạy lại được>`` (không có lệnh thì `— Bằng chứng: <file|URL>`)
 > · `[~]` kèm `— Không áp dụng: <điều kiện>` hoặc
 > `— Miễn: <lý do>` (MUST thêm `Duyệt: "<lời chủ dự án>" <ngày>` hoặc link — LOOP-STOP-024).
 > Kiểm tiến độ: `python3 .xtemplates/scripts/xt.py blueprint-status BLUEPRINT.md --strict --run` (còn MUST chưa đạt hoặc lệnh kiểm
 > đỏ → exit 1; `loop verify` chạy lại cùng các lệnh trước khi autopilot dừng — LOOP-DESIGN-023).
 > File này chỉ chứa MUST ở quy mô S; SHOULD/MAY ở [`BLUEPRINT-BACKLOG.md`](BLUEPRINT-BACKLOG.md) — không chặn verdict, `blueprint-status` đọc cả hai, ghép lại thì mục chuyển file theo ID (ADR-0012).
+> Feature: auth, payment, pii — mục thiết yếu của các fact này là MUST ở quy mô M dù ghi `MUST@L`; ghép lại phải truyền lại đúng `--feature` (ADR-0030).
 
 | Mức | Số mục |
 |---|---|
-| MUST | 70 |
-| SHOULD | 1843 |
+| MUST | 80 |
+| SHOULD | 1868 |
 
 ### Cấu hình, biến môi trường và bí mật
 
@@ -138,3 +140,18 @@ Nguồn khung: [`02-profiles/web-app.md`](.xtemplates/framework/02-profiles/web-
 - [ ] `PRF-WEB-006` **MUST** E2E luồng chính chạy trên **cả** viewport desktop và mobile, mỗi trang kèm quét axe: 0 vi phạm mức `critical`/`serious`. → Kiểm: `playwright.config` có 2 project; `@axe-core/playwright` assert `violations.filter(v => ['critical','serious'].includes(v.impact)).length === 0`. · Nguồn: WCAG 2.2 AA; cách test ở [`../14-testing-quality/e2e-and-accessibility.md`](.xtemplates/framework/14-testing-quality/e2e-and-accessibility.md)
 - [ ] `PRF-WEB-007` **MUST** Security headers bật trên mọi response HTML: CSP (không `unsafe-inline` cho `script-src`, dùng nonce/hash), HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors`. → Kiểm: test E2E đọc header; `curl -sI <url>` trong CI so với danh sách bắt buộc. · Nguồn: OWASP ASVS 5.0 V3; chi tiết ở [`../07-frontend/client-security.md`](.xtemplates/framework/07-frontend/client-security.md)
 - [ ] `PRF-WEB-010` **MUST** Phiên bản runtime và package manager ghim trong repo (`.nvmrc`/`.node-version`, `engines`, `packageManager`) và CI dùng đúng phiên bản đó. → Kiểm: file tồn tại; workflow dùng `node-version-file`; `corepack`/`pnpm/action-setup` đọc `packageManager`.
+
+### Giáo dục · edtech · trẻ em
+
+Nguồn khung: [`03-industries/education.md`](.xtemplates/framework/03-industries/education.md)
+
+- [ ] `IND-EDU-001` **MUST** Xác định tuổi khi tạo tài khoản (ngày sinh hoặc dữ liệu từ trường); người học < 16 phải có người đại diện liên kết và bản ghi đồng ý của người đại diện trước khi xử lý ngoài mục đích thiết yếu. → Kiểm: test E2E tạo tài khoản < 16 không có người đại diện → không kích hoạt; `consent_records.guardian_subject_id` bắt buộc. · Nguồn: Luật 91/2025/QH15 Đ.24; NĐ 56/2017/NĐ-CP Đ.36; COPPA 16 CFR 312.5; GDPR Art. 8
+- [ ] `IND-EDU-002` **MUST** Mặc định riêng tư cho trẻ em: hồ sơ không công khai, không tìm kiếm được, không chia sẻ với bên thứ ba, tắt định vị/cá nhân hoá; công bố ảnh/thông tin riêng tư cần đồng ý người đại diện **và** trẻ ≥ 7 tuổi. → Kiểm: test trạng thái mặc định tài khoản `is_minor`; luồng đăng công khai yêu cầu 2 đồng ý. · Nguồn: NĐ 56/2017/NĐ-CP Đ.33, Đ.36; Luật 91/2025/QH15 Đ.24; UK AADC
+- [ ] `IND-EDU-003` **MUST** Không quảng cáo hành vi/tiếp thị cho tài khoản trẻ em; không dùng dữ liệu học tập của trẻ cho mục đích thương mại hay huấn luyện model ngoài dịch vụ giáo dục. → Kiểm: cờ `is_minor` tắt SDK ads/tracking (test chặn mạng); data map không có mục đích tiếp thị cho dữ liệu trẻ em. · Nguồn: Luật 91/2025/QH15 Đ.24, Đ.28; COPPA 312.2 (hạn chế); FERPA 34 CFR 99.31(a)(1)
+- [ ] `IND-EDU-004` **MUST** Phân quyền theo vai và quan hệ: giáo viên chỉ thấy học sinh lớp mình trong thời gian enrollment; phụ huynh chỉ thấy con mình; quản trị trường theo trường; quyền kết thúc khi quan hệ kết thúc. → Kiểm: test quyền với enrollment hết hạn → 403; bộ test chéo vai; xem [`../08-backend/authn-authz.md`](.xtemplates/framework/08-backend/authn-authz.md). · Nguồn: FERPA 34 CFR 99.31; ASVS 5.0 V8
+- [ ] `IND-EDU-005` **MUST** Điểm/kết quả đánh giá lưu append-only với người chấm, thời gian, lý do sửa; điểm hiện tại là dẫn xuất; khoá sổ cuối kỳ tạo snapshot bất biến có hash/ký. → Kiểm: test sửa điểm tạo sự kiện mới; snapshot không đổi sau khoá; không có quyền UPDATE trên bảng sự kiện. · Nguồn: Luật GDĐT 20/2023/QH15 (giá trị pháp lý); thực hành nội bộ
+- [ ] `IND-EDU-006` **MUST** Học sinh/phụ huynh xem và yêu cầu sửa hồ sơ học tập trong thời hạn công bố (FERPA ≤ 45 ngày; VN theo NĐ 356 — chưa xác minh số điều); có luồng phúc khảo với trạng thái. → Kiểm: giao diện xem hồ sơ + yêu cầu sửa; SLA đo. · Nguồn: FERPA 34 CFR 99.10, 99.20; Luật 91/2025/QH15 Đ.4, Đ.13
+- [ ] `IND-EDU-007` **MUST** Nội dung và UGC trên nền tảng có trẻ em: kiểm duyệt (tự động + người), báo cáo/gỡ nội dung gây hại trong 24 h, chặn liên lạc người lạ với trẻ mặc định, công cụ cho phụ huynh/giáo viên. → Kiểm: luồng báo cáo có SLA; test tin nhắn từ người ngoài lớp bị chặn với tài khoản trẻ; log gỡ. · Nguồn: Luật ANM 116/2025/QH15 Đ.16; NĐ 56/2017/NĐ-CP Đ.35; NĐ 147/2024/NĐ-CP; UK OSA 2023
+- [ ] `IND-EDU-008` **MUST** Thu thập dữ liệu tối thiểu theo lớp tuổi: không yêu cầu ảnh giấy tờ của trẻ, không sinh trắc học, không định vị chính xác trừ khi thiết yếu và có đồng ý người đại diện; thời hạn lưu ngắn cho dữ liệu hành vi. → Kiểm: data map phân loại `child_data` có retention; schema đăng ký trẻ em không có trường sinh trắc/giấy tờ. · Nguồn: Luật 91/2025/QH15 Đ.3, Đ.24, Đ.31; COPPA 312.10
+- [ ] `IND-EDU-009` **MUST** Tiếp cận được: WCAG 2.2 AA toàn bộ luồng học/thi, hỗ trợ bàn phím/đọc màn hình, phụ đề video, kích thước chạm ≥ 24×24 CSS px, nội dung đọc được theo lớp tuổi. → Kiểm: axe trong E2E = 0 lỗi nghiêm trọng; kiểm phụ đề; xem [`../14-testing-quality/e2e-and-accessibility.md`](.xtemplates/framework/14-testing-quality/e2e-and-accessibility.md). · Nguồn: WCAG 2.2 SC 2.5.8, 1.2.2; EN 301 549 V3.2.1; Section 508
+- [ ] `IND-EDU-010` **MUST** Thi/đánh giá trực tuyến: tự lưu câu trả lời, nối lại phiên, thời gian máy chủ là chuẩn, log sự kiện (bắt đầu, nộp, mất kết nối) để giải quyết khiếu nại; chấm tự động có test ca biên. → Kiểm: test mất kết nối giữa thi → khôi phục đủ câu; log phiên; test chấm với đáp án biên. · Nguồn: TT 09/2021/TT-BGDĐT; thực hành nội bộ
