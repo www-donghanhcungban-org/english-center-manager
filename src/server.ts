@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { serveAppUi } from "./app-ui.ts";
 import { createUser, login, ROLES } from "./auth.ts";
 import { Forbidden, requireRole } from "./authz.ts";
+import { billingRoute } from "./billing-api.ts";
 import { catalogRoute } from "./catalog-api.ts";
 import { createDb, type Db, withTenant } from "./db.ts";
 import { HttpError, principal, readJson } from "./http.ts";
@@ -208,7 +209,7 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
         send(res, 200, { status: "ok", ...(opts.buildDigest ? { digest: opts.buildDigest } : {}) });
         return;
       }
-      const catalog = catalogRoute(req.method ?? "", path);
+      const catalog = catalogRoute(req.method ?? "", path) ?? billingRoute(req.method ?? "", path);
       if (catalog) {
         const who = await principal(db, req);
         const [status, body] = await catalog[0]({ db, today }, req, who, catalog[1]);

@@ -5,10 +5,10 @@ let token = "";
 let me = null;
 
 const MENUS = {
-  manager: ["students", "classes", "branches", "teachers", "users"],
-  accountant: ["students", "classes"],
+  manager: ["students", "classes", "invoices", "receivables", "branches", "teachers", "users"],
+  accountant: ["invoices", "receivables", "students", "classes"],
   teacher: ["classes", "students"],
-  parent: ["students"],
+  parent: ["students", "ledger"],
 };
 const ROLE_LABEL = { manager: "Quản lý", accountant: "Kế toán", teacher: "Giáo viên", parent: "Phụ huynh" };
 const TITLES = {
@@ -19,6 +19,9 @@ const TITLES = {
     parent: "Con của tôi",
   },
   classes: { manager: "Lớp học", accountant: "Lớp học", teacher: "Lớp của tôi", parent: "Lớp của con" },
+  invoices: { manager: "Phiếu học phí", accountant: "Phiếu học phí" },
+  receivables: { manager: "Công nợ", accountant: "Công nợ" },
+  ledger: { parent: "Học phí của con" },
   branches: { manager: "Cơ sở" },
   teachers: { manager: "Giáo viên" },
   users: { manager: "Tài khoản" },
@@ -37,6 +40,16 @@ const ERRORS = {
   email_taken: "Email đã được dùng.",
   busy: "Dịch vụ đang bận. Vui lòng thử lại sau.",
 };
+const INVOICE_STATUS = { unpaid: "Chưa thu", paid: "Đã thu", void: "Đã hủy" };
+const BUCKET_LABEL = {
+  current: "Chưa đến hạn",
+  "1-30": "Quá hạn 1–30 ngày",
+  "31-60": "Quá hạn 31–60 ngày",
+  "61-90": "Quá hạn 61–90 ngày",
+  "90+": "Quá hạn trên 90 ngày",
+};
+const KIND_LABEL = { debit: "Ghi nợ", credit: "Thu", reversal: "Đảo bút toán" };
+const money = (n) => `${new Intl.NumberFormat("vi-VN").format(n)} ₫`;
 const IMPORT_ERRORS = {
   required: "bắt buộc",
   too_long: "quá dài",
@@ -120,7 +133,9 @@ function signOut(message = "") {
 function table(headers, rows, emptyText) {
   if (rows.length === 0) return el("p", { class: "muted", text: emptyText });
   const head = el("tr", {}, ...headers.map((h) => el("th", { scope: "col", text: h })));
-  const body = rows.map((r) => el("tr", {}, ...r.map((c) => el("td", { text: String(c) }))));
+  const body = rows.map((r) =>
+    el("tr", {}, ...r.map((c) => (c instanceof Node ? el("td", {}, c) : el("td", { text: String(c) })))),
+  );
   return el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, ...body)));
 }
 
@@ -405,6 +420,104 @@ const VIEWS = {
         ),
       ),
     );
+  },
+  async invoices(view) {
+    const students = (await api("/v1/students")).items;
+    const names = new Map(students.map((x) => [x.id, x.full_name]));
+    const month = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 7);
+    const form = el("form", { class: "card", method: "post" }, el("h2", { text: "Sinh phiếu học phí" }));
+    const [pl, period] = field("g-period", "Kỳ (YYYY-MM)", {
+      attrs: { value: month, pattern: "\\d{4}-(0[1-9]|1[0-2])", maxlength: "7", required: "" },
+    });
+    form.append(pl, period, el("button", { type: "submit", class: "primary", text: "Sinh phiếu" }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      guarded(async () => {
+        const r = await api("/v1/invoices/generate", { period: $("g-period").value.trim() });
+        await show("invoices");
+        report(`Đã sinh ${r.created} phiếu mới, bỏ qua ${r.skipped} phiếu đã có.`);
+      });
+    });
+    const items = (await api("/v1/invoices")).items;
+    const rows = items.map((i) => [
+      names.get(i.student_id) ?? "",
+      i.period,
+      money(i.amount_vnd),
+      INVOICE_STATUS[i.status] ?? i.status,
+      i.payment_code,
+      i.status === "unpaid"
+        ? el("button", {
+            type: "button",
+            class: "quiet",
+            text: "Hủy phiếu",
+            "aria-label": `Hủy phiếu kỳ ${i.period} của ${names.get(i.student_id) ?? ""}`,
+            onclick: () =>
+              guarded(async () => {
+                await api(`/v1/invoices/${i.id}/void`, {});
+                await show("invoices");
+                report("Đã hủy phiếu.");
+              }),
+          })
+        : "",
+    ]);
+    view.append(
+      form,
+      el(
+        "div",
+        { class: "card" },
+        table(["Học viên", "Kỳ", "Số tiền", "Trạng thái", "Mã chuyển khoản", ""], rows, "Chưa có phiếu nào."),
+      ),
+    );
+  },
+
+  async receivables(view) {
+    const r = await api("/v1/receivables");
+    view.append(
+      el(
+        "div",
+        { class: "card" },
+        el("p", { text: `Tổng nợ tính đến ${r.as_of}: ${money(r.total_vnd)}` }),
+        table(
+          ["Nhóm tuổi nợ", "Số phiếu", "Số tiền"],
+          r.buckets.map((b) => [BUCKET_LABEL[b.bucket] ?? b.bucket, b.count, money(b.total_vnd)]),
+          "",
+        ),
+      ),
+      el(
+        "div",
+        { class: "card" },
+        el("h2", { text: "Học viên còn nợ" }),
+        table(
+          ["Học viên", "Còn nợ", "Kỳ cũ nhất", "Số ngày quá hạn"],
+          r.items.map((i) => [i.full_name, money(i.unpaid_vnd), i.oldest_period, i.days_overdue]),
+          "Không có khoản nợ nào.",
+        ),
+      ),
+    );
+  },
+
+  async ledger(view) {
+    const kids = (await api("/v1/students")).items;
+    if (kids.length === 0) {
+      view.append(el("p", { class: "muted", text: "Chưa có con được liên kết với tài khoản này." }));
+      return;
+    }
+    for (const k of kids) {
+      const l = await api(`/v1/students/${k.id}/ledger`);
+      view.append(
+        el(
+          "div",
+          { class: "card" },
+          el("h2", { text: k.full_name }),
+          el("p", { text: `Còn nợ: ${money(l.balance_vnd)}` }),
+          table(
+            ["Loại", "Số tiền"],
+            l.entries.map((x) => [KIND_LABEL[x.kind] ?? x.kind, money(x.amount_vnd)]),
+            "Chưa có phát sinh.",
+          ),
+        ),
+      );
+    }
   },
 };
 
