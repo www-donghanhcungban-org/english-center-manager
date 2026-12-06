@@ -7,6 +7,7 @@ import type { IncomingMessage } from "node:http";
 import { sql } from "kysely";
 import { type Db, withTenant } from "../db.ts";
 import { HttpError, MAX_BODY } from "../http.ts";
+import { matchTransaction } from "../matching.ts";
 
 export const MAX_SKEW_SECONDS = 300;
 export const MIN_SECRET_LENGTH = 16;
@@ -166,22 +167,40 @@ export async function handleSepayWebhook(
   const parsed = obj ? parsePayload(obj) : null;
   const text = toText(raw);
   const sha = createHash("sha256").update(raw).digest("hex");
-  await withTenant(db, owner.tenant_id, async (tx) => {
+  const bankTxId = await withTenant(db, owner.tenant_id, async (tx) => {
     if (parsed) {
-      await sql`
+      const ins = await sql<{ id: string }>`
         INSERT INTO bank_transactions (provider_tx_id, reference_code, account_number, direction, amount_vnd, content,
                                        occurred_at, raw_body, body_sha256, match_status)
         VALUES (${parsed.id}, ${parsed.referenceCode}, ${parsed.accountNumber}, ${parsed.direction}, ${parsed.amountVnd},
                 ${parsed.content}, ${parsed.occurredAt.toISOString()}::timestamptz, ${text}, ${sha},
                 ${parsed.direction === "in" ? "pending" : "ignored"})
-        ON CONFLICT (tenant_id, provider, provider_tx_id) DO NOTHING`.execute(tx);
-    } else {
-      await sql`
-        INSERT INTO bank_transactions (account_number, raw_body, body_sha256, match_status)
-        VALUES (${acct.slice(0, 64)}, ${text}, ${sha}, 'invalid')
-        ON CONFLICT (tenant_id, body_sha256) WHERE provider_tx_id IS NULL DO NOTHING`.execute(tx);
+        ON CONFLICT (tenant_id, provider, provider_tx_id) DO NOTHING
+        RETURNING id`.execute(tx);
+      if (ins.rows[0]) return ins.rows[0].id;
+      // Gửi lại: dòng đã có (có thể còn `pending` nếu lần khớp trước bị lỗi) — thử khớp lại, bộ khớp tự bỏ qua nếu đã xử lý.
+      const prior = await tx
+        .selectFrom("bank_transactions")
+        .select("id")
+        .where("provider", "=", "sepay")
+        .where("provider_tx_id", "=", parsed.id)
+        .executeTakeFirstOrThrow();
+      return prior.id;
     }
+    await sql`
+      INSERT INTO bank_transactions (account_number, raw_body, body_sha256, match_status)
+      VALUES (${acct.slice(0, 64)}, ${text}, ${sha}, 'invalid')
+      ON CONFLICT (tenant_id, body_sha256) WHERE provider_tx_id IS NULL DO NOTHING`.execute(tx);
+    return null;
   });
+  // Bản thô đã lưu bền. Khớp là bước sau: lỗi ở đây KHÔNG làm webhook thất bại (giao dịch còn `pending`, `matchPending` quét lại).
+  if (bankTxId) {
+    try {
+      await matchTransaction(db, owner.tenant_id, bankTxId);
+    } catch (err) {
+      console.error("khớp giao dịch thất bại, để lại pending:", err instanceof Error ? err.message : "lỗi");
+    }
+  }
   if (!parsed) throw new HttpError(400, "invalid_payload"); // đã lưu bản thô để điều tra
   return [200, SUCCESS_BODY];
 }

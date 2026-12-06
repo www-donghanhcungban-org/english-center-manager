@@ -71,7 +71,7 @@ afterAll(async () => {
 });
 
 describe("nhận giao dịch hợp lệ (S-001 phần nhận)", () => {
-  it("trả 200 {success:true}, lưu đủ trường, giờ Việt Nam đổi sang UTC, trạng thái chờ khớp", async () => {
+  it("trả 200 {success:true}, lưu đủ trường, giờ Việt Nam đổi sang UTC, bộ khớp chạy sau khi lưu", async () => {
     const p = payload();
     const r = await send(p);
     expect(r).toEqual({ status: 200, json: { success: true } });
@@ -84,7 +84,7 @@ describe("nhận giao dịch hợp lệ (S-001 phần nhận)", () => {
       direction: "in",
       amount_vnd: 1_800_000,
       content: "CHUYEN TIEN HP7K3M9Q2 NGUYEN VAN AN",
-      match_status: "pending",
+      match_status: "exception", // không có phiếu nào mang mã này: bộ khớp (T-012) chạy ngay sau khi lưu
     });
     expect(row?.occurred_at?.toISOString()).toBe("2027-01-05T03:00:00.000Z"); // 10:00 giờ VN
   });

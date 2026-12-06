@@ -4,6 +4,15 @@
 import { type Generated, Kysely, PostgresDialect, sql, type Transaction } from "kysely";
 import pg from "pg";
 
+export type ExceptionReason =
+  | "underpaid"
+  | "overpaid"
+  | "no_code"
+  | "unknown_code"
+  | "multiple_codes"
+  | "already_paid"
+  | "invoice_void"
+  | "possible_duplicate";
 export type Role = "manager" | "accountant" | "teacher" | "parent";
 
 export interface Database {
@@ -155,6 +164,18 @@ export interface Database {
     body_sha256: string;
     match_status: Generated<"pending" | "matched" | "exception" | "ignored" | "invalid">;
     received_at: Generated<Date>;
+  };
+  payment_exceptions: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    bank_tx_id: string;
+    invoice_id: string | null;
+    reason: ExceptionReason;
+    status: Generated<"open" | "assigned" | "refunded_offline" | "ignored">;
+    resolved_by: string | null;
+    resolved_at: Date | null;
+    note: string | null;
+    created_at: Generated<Date>;
   };
   class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };
   students: {
