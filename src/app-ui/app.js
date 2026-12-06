@@ -9,6 +9,7 @@ const MENUS = {
     "students",
     "classes",
     "attendance",
+    "timesheet",
     "invoices",
     "receivables",
     "exceptions",
@@ -18,7 +19,7 @@ const MENUS = {
     "users",
   ],
   accountant: ["invoices", "receivables", "exceptions", "reconcile", "students", "classes"],
-  teacher: ["attendance", "classes", "students"],
+  teacher: ["attendance", "timesheet", "classes", "students"],
   parent: ["students", "ledger"],
 };
 const ROLE_LABEL = { manager: "Quản lý", accountant: "Kế toán", teacher: "Giáo viên", parent: "Phụ huynh" };
@@ -31,6 +32,7 @@ const TITLES = {
   },
   classes: { manager: "Lớp học", accountant: "Lớp học", teacher: "Lớp của tôi", parent: "Lớp của con" },
   attendance: { manager: "Điểm danh", teacher: "Điểm danh" },
+  timesheet: { manager: "Chấm công", teacher: "Công của tôi" },
   invoices: { manager: "Phiếu học phí", accountant: "Phiếu học phí" },
   receivables: { manager: "Công nợ", accountant: "Công nợ" },
   exceptions: { manager: "Giao dịch lệch", accountant: "Giao dịch lệch" },
@@ -799,6 +801,120 @@ const VIEWS = {
       });
     });
     view.append(add);
+  },
+
+  async timesheet(view) {
+    const vnToday = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    const month = sessionStorage.getItem("ts-month") || vnToday.slice(0, 7);
+    const first = `${month}-01`;
+    const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0))
+      .toISOString()
+      .slice(0, 10);
+    const isManager = me.role === "manager";
+    const sheets = (await api(`/v1/timesheet?from=${first}&to=${last}`)).items;
+    const form = el("form", { class: "card", method: "get" }, el("h2", { text: "Tháng" }));
+    const [ml, monthInput] = field("ts-month", "Tháng chấm công", {
+      attrs: { type: "month", value: month, required: "" },
+    });
+    form.append(ml, monthInput, el("button", { type: "submit", text: "Xem" }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sessionStorage.setItem("ts-month", $("ts-month").value);
+      guarded(() => show("timesheet"), "Đang tải…").then(() => report(""));
+    });
+    view.append(form);
+    if (isManager) {
+      const pending = (await api(`/v1/timesheet/pending?from=${first}&to=${last}`)).items;
+      const allTeachers = pending.some((p) => p.teachers.length === 0)
+        ? (await api("/v1/teachers")).items.filter((t) => t.active)
+        : [];
+      const rows = pending.map((p, i) => {
+        const options = p.teachers.length
+          ? p.teachers.map((t) => [t.teacher_id, t.full_name])
+          : allTeachers.map((t) => [t.id, t.full_name]);
+        const sel = el("select", {
+          id: `ts-t-${i}`,
+          "aria-label": `Giáo viên dạy ${p.class_name} ngày ${p.session_date}`,
+        });
+        sel.append(
+          ...(options.length ? options : [["", "— chưa có giáo viên —"]]).map(([v, t]) =>
+            el("option", { value: v, text: t }),
+          ),
+        );
+        return [
+          p.session_date,
+          p.class_name,
+          p.marked,
+          sel,
+          el("button", {
+            type: "button",
+            class: "quiet",
+            text: "Xác nhận đã dạy",
+            "aria-label": `Xác nhận đã dạy ${p.class_name} ngày ${p.session_date}`,
+            onclick: () =>
+              guarded(async () => {
+                if (!sel.value) throw new Error("Hãy chọn giáo viên dạy buổi này.");
+                await api(`/v1/classes/${p.class_id}/sessions/${p.session_date}/confirm`, {
+                  teacher_id: sel.value,
+                });
+                await show("timesheet");
+                report("Đã xác nhận buổi dạy.");
+              }),
+          }),
+        ];
+      });
+      view.append(
+        el(
+          "div",
+          { class: "card" },
+          el("h2", { text: "Chờ xác nhận" }),
+          el("p", { class: "muted", text: "Buổi đã diễn ra và đã có điểm danh nhưng chưa tính công." }),
+          table(["Ngày", "Lớp", "Đã điểm danh", "Giáo viên", ""], rows, "Không có buổi nào chờ xác nhận."),
+        ),
+      );
+    }
+    if (sheets.length === 0) {
+      view.append(
+        el(
+          "div",
+          { class: "card" },
+          el("p", { class: "muted", text: "Chưa có buổi dạy nào được xác nhận trong tháng này." }),
+        ),
+      );
+      return;
+    }
+    for (const sheet of sheets) {
+      view.append(
+        el(
+          "div",
+          { class: "card" },
+          el("h2", { text: `${sheet.teacher_name}: ${sheet.count} buổi` }),
+          table(
+            isManager ? ["Ngày", "Lớp", ""] : ["Ngày", "Lớp"],
+            sheet.sessions.map((x) => {
+              const cells = [x.session_date, x.class_name];
+              if (!isManager) return cells;
+              return [
+                ...cells,
+                el("button", {
+                  type: "button",
+                  class: "quiet",
+                  text: "Bỏ xác nhận",
+                  "aria-label": `Bỏ xác nhận ${x.class_name} ngày ${x.session_date}`,
+                  onclick: () =>
+                    guarded(async () => {
+                      await api(`/v1/classes/${x.class_id}/sessions/${x.session_date}/unconfirm`, {});
+                      await show("timesheet");
+                      report("Đã bỏ xác nhận.");
+                    }),
+                }),
+              ];
+            }),
+            "",
+          ),
+        ),
+      );
+    }
   },
 
   async reconcile(view) {
