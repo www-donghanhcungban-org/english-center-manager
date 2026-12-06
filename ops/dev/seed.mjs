@@ -2,6 +2,7 @@
 import { createUser } from "../../src/auth.ts";
 import { createDb } from "../../src/db.ts";
 import { registerBankAccount } from "../../src/sepay/webhook.ts";
+import { seedDemo } from "./demo-data.ts";
 
 const url = new URL(process.env.DATABASE_URL);
 if (
@@ -42,6 +43,24 @@ try {
     bankBin: "970436",
     gateway: "Vietcombank (giả lập)",
   });
+  // Dữ liệu giả cỡ một trung tâm nhỏ cho owner (T-021); XT_DEMO_DATA=0 để chỉ tạo hai tài khoản trống.
+  if (process.env.XT_DEMO_DATA !== "0") {
+    const secret = process.env.SEPAY_WEBHOOK_SECRET;
+    if (!secret) throw new Error("Thiếu SEPAY_WEBHOOK_SECRET để dựng giao dịch giả");
+    // Pool riêng (nhiều kết nối): máy chủ tạm của seedDemo cần phục vụ nhiều yêu cầu, pool một kết nối ở trên không đủ.
+    const demoDb = createDb(url.toString(), 4);
+    try {
+      const summary = await seedDemo(demoDb, {
+        email: "owner@example.test",
+        password: users[0][2],
+        sepaySecret: secret,
+        bankAccount: "0011223344",
+      });
+      console.log(`dữ liệu giả: ${JSON.stringify(summary)}`);
+    } finally {
+      await demoDb.destroy();
+    }
+  }
 } finally {
   await db.destroy();
 }
