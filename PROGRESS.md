@@ -5,7 +5,7 @@
 ## Đang làm
 - Mọi việc tự làm được đã xong: T-003…T-015, T-017…T-020 có bằng chứng và `loop verify --all` XANH (18 Gate + 4 lệnh kiểm blueprint). Cục bộ: 27 file / 385 test, `tsc` và `biome ci` sạch.
 - Chờ người (3 việc, đã `loop defer`): T-002 bộ nghiệm thu độc lập (nhánh `feat/lat-0-nen-va-nghiem-thu`, 137 ca đỏ, CHƯA khoá, không merge); T-016 và T-021 cần Docker daemon để chạy `preview.sh` / `xt.py deploy run --env dev` và lấy receipt (đã chạy thật seed + 5 gói E2E trình duyệt kèm axe trên PostgreSQL cục bộ).
-- Review độc lập (T-014, T-019) giao `opus/xhigh`; kết quả xem `.autopilot/reviews.json` / lịch sử phiên.
+- Review độc lập T-014 và T-019 (opus/xhigh) xong; mọi 🟠 đã sửa (commit 8659a6a, migration 0018) và có đột biến bị test bắt. Còn lại ở mức 🟢 (chưa làm): chặn/xác nhận gán mục `possible_duplicate`; tách phiếu cho phép dòng vượt số còn phải thu; mục lệch chưa ghi phiếu đích; lịch sử đơn giá gọi N+1; form lương chỉ liệt kê giáo viên `active`; chưa test biên múi giờ khoá kỳ.
 
 ## Tiếp theo
 1. Quyết định PR #2 (Dependabot, `pnpm/action-setup` 6.1.0→6.1.1, chưa xác minh được SHA do 403) — PR #3 (lát 1) chỉ `ready` được khi #2 xong
