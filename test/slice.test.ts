@@ -214,6 +214,7 @@ describe("migration", () => {
         "class_assignments",
         "class_sessions",
         "classes",
+        "consent_records",
         "courses",
         "enrollments",
         "guardians",
@@ -221,6 +222,7 @@ describe("migration", () => {
         "jobs",
         "notes",
         "student_guardians",
+        "student_profiles",
         "students",
         "teachers",
       ]);

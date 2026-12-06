@@ -71,6 +71,26 @@ export interface Database {
     to_date: string | null;
     created_at: Generated<Date>;
   };
+  student_profiles: {
+    student_id: string;
+    tenant_id: Generated<string>;
+    contact_phone: string | null;
+    address: string | null;
+    notes: string | null;
+    published: Generated<boolean>;
+    published_child_assent: Generated<boolean>;
+    updated_at: Generated<Date>;
+  };
+  consent_records: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    student_id: string;
+    guardian_id: string;
+    purpose: "extended_data" | "publish";
+    granted_at: Generated<Date>;
+    revoked_at: Date | null;
+    recorded_by: string;
+  };
   class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };
   students: {
     id: Generated<string>;
@@ -78,7 +98,7 @@ export interface Database {
     branch_id: string;
     full_name: string;
     birth_date: string;
-    status: Generated<"active" | "inactive">;
+    status: Generated<"pending" | "active" | "inactive">;
     created_at: Generated<Date>;
   };
   guardians: {
