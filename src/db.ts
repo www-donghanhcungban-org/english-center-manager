@@ -103,6 +103,35 @@ export interface Database {
     actor: string | null;
     at: Generated<Date>;
   };
+  invoices: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    student_id: string;
+    enrollment_id: string;
+    period: string;
+    amount_vnd: number;
+    payment_code: string;
+    status: Generated<"unpaid" | "paid" | "void">;
+    created_by: string | null;
+    created_at: Generated<Date>;
+  };
+  invoice_exemptions: {
+    tenant_id: Generated<string>;
+    enrollment_id: string;
+    period: string;
+    reason: string;
+    discount_vnd: Generated<number>;
+    created_at: Generated<Date>;
+  };
+  enrollment_discounts: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    enrollment_id: string;
+    kind: "percent" | "amount";
+    value: number;
+    label: string;
+    created_at: Generated<Date>;
+  };
   class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };
   students: {
     id: Generated<string>;
