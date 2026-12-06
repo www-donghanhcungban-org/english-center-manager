@@ -1,25 +1,27 @@
 # PROGRESS.md — english-center-manager
 
-> Giai đoạn hiện tại: G5 Xây dựng, giai đoạn sản phẩm 1 (C-001) — Lát 0 (một phần) + Lát 1 xong · Cập nhật: 2026-12-06 · Nhánh: feat/lat-1-danh-muc
+> Giai đoạn hiện tại: G5 Xây dựng, giai đoạn sản phẩm 1 (C-001) — Lát 1…6 xong, Lát 7 (T-021) chờ máy có Docker · Cập nhật: 2026-12-06 · Nhánh: feat/lat-2-so-cong-no (xếp chồng trên feat/lat-1-danh-muc)
 
 ## Đang làm
-- Lát 1 (T-003…T-006) xong: danh mục, vai trò + phân quyền, đồng ý trẻ em, API + giao diện danh mục, nhập CSV. PR lát 1 chờ rà (T-004 có `topo: review`).
-- Còn treo: T-002 (bộ nghiệm thu độc lập) đã hoãn `loop defer`; nhánh `feat/lat-0-nen-va-nghiem-thu` có 137 ca đỏ chưa khoá, KHÔNG merge trước khi khoá.
+- Mọi việc tự làm được đã xong: T-003…T-015, T-017…T-020 có bằng chứng và `loop verify --all` XANH (18 Gate + 4 lệnh kiểm blueprint). Cục bộ: 27 file / 385 test, `tsc` và `biome ci` sạch.
+- Chờ người (3 việc, đã `loop defer`): T-002 bộ nghiệm thu độc lập (nhánh `feat/lat-0-nen-va-nghiem-thu`, 137 ca đỏ, CHƯA khoá, không merge); T-016 và T-021 cần Docker daemon để chạy `preview.sh` / `xt.py deploy run --env dev` và lấy receipt (đã chạy thật seed + 5 gói E2E trình duyệt kèm axe trên PostgreSQL cục bộ).
+- Review độc lập (T-014, T-019) giao `opus/xhigh`; kết quả xem `.autopilot/reviews.json` / lịch sử phiên.
 
 ## Tiếp theo
-1. Mở PR lát 1 (nháp → sẵn sàng), `pr next`, `merge-watch`
-2. Lát 2: T-007 sổ công nợ → T-008 học phí → T-009 phiếu → T-010 API/UI kế toán
-3. T-002: hoàn tất + `acceptance lock` bằng tác giả độc lập (Opus hoặc người) — bắt buộc trước `stage submit` và trước dữ liệu thật
-4. Chủ trung tâm trả lời Q-1 (luật học phí), Q-2 (luật lương), Q-3 (tiền thừa/thiếu) trong `PROJECT.md` §10
+1. Quyết định PR #2 (Dependabot, `pnpm/action-setup` 6.1.0→6.1.1, chưa xác minh được SHA do 403) — PR #3 (lát 1) chỉ `ready` được khi #2 xong
+2. Khi #3 merge: mở PR cho từng lát tiếp (đã làm sẵn ở nhánh cục bộ/đã đẩy), `pr next`, `merge-watch`
+3. Máy có Docker: `bash tests_e2e/preview.sh` → receipt T-016/T-021; xong thì `loop record` hai task đó
+4. T-002: tác giả độc lập (Opus hoặc người) hoàn tất + `acceptance lock` — bắt buộc trước `stage submit` và trước dữ liệu thật
+5. Chủ trung tâm xác nhận Q-1 (luật học phí), Q-2 (luật lương, D-018), Q-3 (tiền thừa/thiếu) — xem `docs/ops/SETUP-ONCE.md`
 
 ## Quyết định
-- D-001…D-011: xem `docs/autopilot/DECISIONS.md` (hồ sơ/quy mô, tenant, tiền số nguyên, adapter + outbox, khớp bằng mã, phạm vi MVP, HMAC SePay, đích GĐ2, hợp đồng v2)
-- D-012: `class_assignments` (khoảng thời gian) thay `classes.teacher_id`; `students.status` thêm `pending`; đồng ý/hồ sơ mở rộng ở bảng riêng
-- Nợ kỹ thuật chấp nhận: `merge_hard_exceptions: auto` ở giai đoạn 1 (chỉ dữ liệu giả) — trả trước khi nạp dữ liệu thật (D-007); chạy cục bộ Node 22 + PostgreSQL 16, CI (Node 24 + PG 17) mới là kết quả chuẩn; `src/notes-ui*` còn lại là mã chết (bị `src/app-ui` che ở `/`) — dọn khi lát 7
+- D-001…D-011: hồ sơ/quy mô, tenant, tiền số nguyên, adapter + outbox, khớp bằng mã, phạm vi MVP, HMAC SePay, đích GĐ2, hợp đồng v2 (`docs/autopilot/DECISIONS.md`)
+- D-012 `class_assignments` theo khoảng thời gian · D-013 tenant theo tài khoản ngân hàng · D-014 khoá ngày đối soát · D-015 điểm danh · D-016 mã QR tự viết trong repo (không thêm phụ thuộc) · D-017 xác nhận công · D-018 mô hình lương (tạm, chờ Q-2)
+- Nợ kỹ thuật chấp nhận: `merge_hard_exceptions: auto` ở giai đoạn 1 (chỉ dữ liệu giả) — phải đổi sang `human` trước khi nạp dữ liệu thật (D-007); chạy cục bộ Node 22 + PostgreSQL 16, CI (Node 24 + PG 17) mới là kết quả chuẩn; `src/notes-ui*` là mã chết — dọn ở lát 7; chưa có chính sách thời hạn lưu dữ liệu (IND-EDU-008); bút toán điều chỉnh cho giao dịch lệch ở ngày đã khoá chưa có; thêm phụ thuộc mới bị bộ phân loại từ chối nên dùng mã tự viết
 
 ## Bàn giao phiên
-- Nhánh `feat/lat-1-danh-muc` (từ main `022a720`): T-003 `5552b25`, T-004 `75afdc3`, T-005 `00da46a`, T-006 `dc5f0ed` · CI: chưa chạy
-- Lệnh kiểm nhanh: `export DATABASE_URL=… && pnpm test` → 125 test xanh cục bộ; `python3 .xtemplates/scripts/xt.py loop status --json`
-- Đang chặn: không
+- Nhánh `feat/lat-2-so-cong-no` chứa lát 2…6 + T-021 (đầu nhánh: xem `git log -1`); PR #3 (lát 1) đang nháp; PR #2 là Dependabot · CI: chưa chạy cho lát 2…6
+- Lệnh kiểm nhanh: `export DATABASE_URL=… && pnpm test` → 385 test xanh cục bộ; `python3 .xtemplates/scripts/xt.py loop status --json`; `loop verify --all`
+- Đang chặn: PR #2/#3 (quyết định của chủ), Docker (T-016/T-021), tác giả nghiệm thu độc lập (T-002)
 - Việc dở chưa commit: không
-- Câu hỏi cần người: Q-1…Q-8 `PROJECT.md` §10; T-002 cần tác giả nghiệm thu độc lập
+- Câu hỏi cần người: Q-1…Q-8 `PROJECT.md` §10; mở khoá T-002; duyệt PR #2
