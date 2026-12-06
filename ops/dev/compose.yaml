@@ -24,6 +24,7 @@ services:
       DATABASE_URL: postgres://postgres:${XT_PREVIEW_DB_PASSWORD}@db:5432/xt_preview
       XT_DEMO_OWNER_PASSWORD: ${XT_DEMO_OWNER_PASSWORD:?missing dev owner password}
       XT_DEMO_GUEST_PASSWORD: ${XT_DEMO_GUEST_PASSWORD:?missing dev guest password}
+      SEPAY_WEBHOOK_SECRET: ${XT_DEMO_SEPAY_SECRET:?missing dev webhook secret}
     command:
       - sh
       - -ec

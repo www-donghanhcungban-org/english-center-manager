@@ -8,6 +8,7 @@
       "!**/.xtemplates",
       "!**/.autopilot",
       "!**/.claude",
+      "!tests_e2e/vendor",
       "!**/*.md"
     ]
   },
