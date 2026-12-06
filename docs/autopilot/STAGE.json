@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "cycle": "C-001",
+  "stage": 1,
+  "status": "active",
+  "submitted": null,
+  "history": [
+    {
+      "event": "init",
+      "cycle": "C-001",
+      "stage": 1,
+      "at": "2026-12-06T16:16:04+00:00",
+      "session": "60c440a9-ce86-5a0a-8159-d18bde20a3c1"
+    }
+  ]
+}

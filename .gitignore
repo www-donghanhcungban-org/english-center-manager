@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+__pycache__/
+junit.xml
+*.log
+.env
+.env.*
+
+# Công cụ quy trình: trạng thái autopilot cục bộ, settings cá nhân
+.autopilot/
+.claude/settings.local.json
