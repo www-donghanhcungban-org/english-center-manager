@@ -51,11 +51,11 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 ## Task
 
 ### Lát 0 — Nền và nghiệm thu (F-000)
-- [ ] `T-001` Điền AGENTS.md §1/§9, PROGRESS.md; cổng đầy đủ xanh trên starter (F-000; files: AGENTS.md, PROGRESS.md) — Gate: `.xtemplates/scripts/dev-task.sh gate`
+- [x] `T-001` Điền AGENTS.md §1/§9, PROGRESS.md; cổng đầy đủ xanh trên starter (F-000; files: AGENTS.md, PROGRESS.md) — Gate: `.xtemplates/scripts/dev-task.sh gate`
 - [ ] `T-002` Bộ nghiệm thu độc lập cho SPEC-thu-hoc-phi do `acceptance-author` viết từ SPEC + hợp đồng; khai `acceptance_paths`/`acceptance`/`acceptance_report` trong xt.yaml; `acceptance lock` phải đỏ trước khi có mã (F-002…F-005; sau: T-001; files: test/acceptance/, docs/autopilot/ACCEPTANCE.paths, xt.yaml) — Gate: `python3 .xtemplates/scripts/xt.py acceptance check --json`
 
 ### Lát 1 — Danh mục & phân quyền (F-001)
-- [ ] `T-003` Migration danh mục: branches, courses, classes, students, guardians, student_guardians, teachers, enrollments — RLS theo tenant, có `down` (F-001; sau: T-001; files: src/migrations/0006_catalog.ts, test/catalog.test.ts) — Gate: `pnpm test test/catalog.test.ts`
+- [x] `T-003` Migration danh mục: branches, courses, classes, students, guardians, student_guardians, teachers, enrollments — RLS theo tenant, có `down` (F-001; sau: T-001; files: src/migrations/0006_catalog.ts, test/catalog.test.ts) — Gate: `pnpm test test/catalog.test.ts`
 - [ ] `T-004` Vai trò kế toán/quản lý/giáo viên/phụ huynh + phân quyền theo quan hệ: giáo viên chỉ lớp mình trong thời gian phân công, phụ huynh chỉ con mình (IND-EDU-004; sau: T-003; topo: review; exec: deep; files: src/authz.ts, src/migrations/0007_roles.ts, test/authz.test.ts) — Gate: `pnpm test test/authz.test.ts`
 - [ ] `T-005` Đồng ý của người đại diện cho học viên < 16 tuổi trước khi lưu dữ liệu ngoài tối thiểu; mặc định riêng tư (IND-EDU-001, IND-EDU-002, IND-EDU-008; sau: T-003; files: src/consent.ts, src/migrations/0008_consent.ts, test/consent.test.ts) — Gate: `pnpm test test/consent.test.ts`
 - [ ] `T-006` Thay giao diện ghi chú mẫu bằng khung ứng dụng (đăng nhập, menu theo vai) + API/UI danh mục + nhập CSV học viên có kiểm lỗi từng dòng; cập nhật contract (F-001; sau: T-004; files: src/server.ts, src/app-ui/, src/notes-ui.ts, src/notes-ui/, contract/, test/catalog-api.test.ts, test/contract.test.ts, test/notes-ui.test.ts) — Gate: `pnpm test test/catalog-api.test.ts test/contract.test.ts`

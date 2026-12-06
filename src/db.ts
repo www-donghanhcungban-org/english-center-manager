@@ -27,6 +27,73 @@ export interface Database {
     created_by: string;
     created_at: Generated<Date>;
   };
+  branches: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    name: string;
+    active: Generated<boolean>;
+    created_at: Generated<Date>;
+  };
+  courses: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    name: string;
+    active: Generated<boolean>;
+    created_at: Generated<Date>;
+  };
+  teachers: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    user_id: string | null;
+    full_name: string;
+    active: Generated<boolean>;
+    created_at: Generated<Date>;
+  };
+  classes: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    branch_id: string;
+    course_id: string | null;
+    teacher_id: string | null;
+    name: string;
+    tuition_rule: unknown;
+    active: Generated<boolean>;
+    created_at: Generated<Date>;
+  };
+  class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };
+  students: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    branch_id: string;
+    full_name: string;
+    birth_date: string;
+    status: Generated<"active" | "inactive">;
+    created_at: Generated<Date>;
+  };
+  guardians: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    user_id: string | null;
+    full_name: string;
+    phone: string | null;
+    created_at: Generated<Date>;
+  };
+  student_guardians: {
+    student_id: string;
+    guardian_id: string;
+    tenant_id: Generated<string>;
+    relationship: Generated<string>;
+    created_at: Generated<Date>;
+  };
+  enrollments: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    student_id: string;
+    class_id: string;
+    start_date: string;
+    end_date: string | null;
+    created_at: Generated<Date>;
+  };
   jobs: {
     id: Generated<string>;
     tenant_id: Generated<string>;
@@ -90,6 +157,13 @@ export function createDb(url: string, max = 10, timeouts: Timeouts = timeoutsFro
     max,
     connectionTimeoutMillis: timeouts.connectMs,
     statement_timeout: timeouts.statementMs,
+    // DATE (oid 1082) giữ nguyên chuỗi 'YYYY-MM-DD' — không để pg đổi sang Date theo múi giờ máy (ngày học, kỳ học phí).
+    types: {
+      getTypeParser: ((oid: number, format?: "text" | "binary") =>
+        oid === 1082
+          ? (v: string) => v
+          : pg.types.getTypeParser(oid, format as "text")) as typeof pg.types.getTypeParser,
+    },
   });
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }
