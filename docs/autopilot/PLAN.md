@@ -82,7 +82,7 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 
 ### Lát 6 — Lương và cổng phụ huynh (Should: F-007, F-011)
 - [ ] `T-019` Engine lương: buổi dạy × đơn giá + phụ cấp − khấu trừ; kỳ lương nháp → khoá; điều chỉnh sau khoá là bút toán (F-007, R-003; sau: T-018; exec: deep; files: src/payroll/, src/migrations/0014_payroll.ts, test/payroll.test.ts) — Gate: `pnpm test test/payroll.test.ts`
-- [ ] `T-020` Cổng phụ huynh: xem công nợ của con, mã QR chuyển khoản có sẵn số tiền + nội dung mã thanh toán (F-011; sau: T-010; files: src/app-ui/parent/, src/parent-api.ts, test/parent-api.test.ts) — Gate: `pnpm test test/parent-api.test.ts`
+- [x] `T-020` Cổng phụ huynh: xem công nợ của con, mã QR chuyển khoản có sẵn số tiền + nội dung mã thanh toán (F-011; sau: T-010; files: src/app-ui/parent/, src/parent-api.ts, test/parent-api.test.ts) — Gate: `pnpm test test/parent-api.test.ts`
 
 ### Lát 7 — Trình MVP
 - [ ] `T-021` Dữ liệu giả (1 trung tâm, 2 cơ sở, 6 lớp, 60 học viên, 8 giáo viên, 1 tháng giao dịch có 10% lệch) + bản dev có receipt + `docs/ops/SETUP-ONCE.md` (sau: T-016, T-018; files: ops/dev/seed.mjs, docs/ops/) — Gate: `python3 .xtemplates/scripts/xt.py deploy run --env dev --json`
