@@ -78,7 +78,7 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 
 ### Lát 5 — Điểm danh & chấm công (F-006)
 - [x] `T-017` Lịch buổi học theo lớp + điểm danh (có mặt/vắng có phép/vắng không phép) trên màn 360 px; giáo viên chỉ lớp mình (F-006, R-003; sau: T-004, T-006; files: src/attendance.ts, src/migrations/0013_sessions.ts, src/app-ui/attendance/, test/attendance.test.ts) — Gate: `pnpm test test/attendance.test.ts`
-- [ ] `T-018` Chấm công giáo viên từ buổi đã dạy (xác nhận của quản lý), nối học phí "theo buổi" với điểm danh (F-006, F-002; sau: T-009, T-017; files: src/timesheet.ts, test/timesheet.test.ts) — Gate: `pnpm test test/timesheet.test.ts`
+- [x] `T-018` Chấm công giáo viên từ buổi đã dạy (xác nhận của quản lý), nối học phí "theo buổi" với điểm danh (F-006, F-002; sau: T-009, T-017; files: src/timesheet.ts, test/timesheet.test.ts) — Gate: `pnpm test test/timesheet.test.ts`
 
 ### Lát 6 — Lương và cổng phụ huynh (Should: F-007, F-011)
 - [ ] `T-019` Engine lương: buổi dạy × đơn giá + phụ cấp − khấu trừ; kỳ lương nháp → khoá; điều chỉnh sau khoá là bút toán (F-007, R-003; sau: T-018; exec: deep; files: src/payroll/, src/migrations/0014_payroll.ts, test/payroll.test.ts) — Gate: `pnpm test test/payroll.test.ts`
