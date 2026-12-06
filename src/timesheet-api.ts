@@ -16,6 +16,7 @@ function mapErr(err: unknown): never {
     throw invalid();
   }
   if ((err as { code?: string }).code === "23503") throw invalid(); // teacher_id không tồn tại
+  if ((err as { code?: string }).code === "55000") throw new HttpError(409, "period_locked"); // kỳ lương đã khoá (trigger 0017)
   throw err;
 }
 

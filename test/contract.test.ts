@@ -429,6 +429,51 @@ describe("contract khi chạy", () => {
     await check("/v1/timesheet", "get", "/v1/timesheet?from=2026-02-01&to=2026-01-01", undefined, 422);
     await check("/v1/classes/{id}/sessions/{day}/unconfirm", "post", `${tp}/2026-01-05/unconfirm`, {}, 200);
     await check("/v1/classes/{id}/sessions/{day}/unconfirm", "post", `${tp}/2026-01-05/unconfirm`, {}, 404);
+    // lương (T-019): đơn giá → bản nháp → phụ cấp → khoá kỳ đã qua
+    const rt = `/v1/teachers/${String(tch.id)}/rates`;
+    await check("/v1/teachers/{id}/rates", "post", rt, { rate_vnd: 0, effective_from: "2020-01-01" }, 422);
+    await check(
+      "/v1/teachers/{id}/rates",
+      "post",
+      rt,
+      { rate_vnd: 150000, effective_from: "2020-01-01" },
+      201,
+    );
+    await check("/v1/teachers/{id}/rates", "post", rt, { rate_vnd: 1, effective_from: "2020-01-01" }, 409);
+    await check("/v1/teachers/{id}/rates", "get", rt, undefined, 200);
+    await check("/v1/classes/{id}/sessions/{day}/confirm", "post", `${tp}/2026-01-05/confirm`, {}, 200);
+    await check("/v1/payroll/{period}", "get", "/v1/payroll/2026-01", undefined, 200);
+    await check("/v1/payroll/{period}", "get", "/v1/payroll/2026-13", undefined, 404);
+    const adj = await check(
+      "/v1/payroll/{period}/adjustments",
+      "post",
+      "/v1/payroll/2026-01/adjustments",
+      { teacher_id: tch.id, kind: "allowance", label: "Xăng xe", amount_vnd: 20000 },
+      201,
+    );
+    await check(
+      "/v1/payroll/{period}/adjustments",
+      "post",
+      "/v1/payroll/2026-01/adjustments",
+      { teacher_id: tch.id, kind: "bonus", label: "x", amount_vnd: 1 },
+      422,
+    );
+    const draftPay = await check("/v1/payroll/{period}", "get", "/v1/payroll/2026-01", undefined, 200);
+    expect((draftPay.items as { net_vnd: number }[])[0]?.net_vnd).toBe(170000);
+    const rm = `/v1/payroll/2026-01/adjustments/${String(adj.id)}/remove`;
+    await check("/v1/payroll/{period}/adjustments/{adjId}/remove", "post", rm, {}, 200);
+    await check("/v1/payroll/{period}/adjustments/{adjId}/remove", "post", rm, {}, 404);
+    await check("/v1/payroll/{period}/lock", "post", "/v1/payroll/2099-01/lock", {}, 409);
+    await check("/v1/payroll/{period}/lock", "post", "/v1/payroll/2026-01/lock", {}, 200);
+    await check("/v1/payroll/{period}/lock", "post", "/v1/payroll/2026-01/lock", {}, 200);
+    await check(
+      "/v1/payroll/{period}/adjustments",
+      "post",
+      "/v1/payroll/2026-01/adjustments",
+      { teacher_id: tch.id, kind: "allowance", label: "muộn", amount_vnd: 1 },
+      409,
+    );
+    await check("/v1/payroll/{period}", "get", "/v1/payroll/2026-01", undefined, 200);
     // tài khoản ngân hàng + cổng phụ huynh (T-020)
     await check(
       "/v1/bank-accounts",

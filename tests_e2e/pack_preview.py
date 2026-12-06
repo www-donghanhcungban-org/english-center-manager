@@ -23,6 +23,7 @@ from playwright.sync_api import Browser, BrowserContext, Error, Page, Route, exp
 from pack_attendance import attendance_flow
 from pack_collection import AXE_FILE, collection_flows
 from pack_parent import parent_flow
+from pack_payroll import payroll_flow
 
 
 PREVIEW_ORIGIN = "http://127.0.0.1:4317"
@@ -136,6 +137,7 @@ def collection_check(account: dict, sepay: dict) -> list[str]:
                     browser, PREVIEW_ORIGIN, preview_context, account, sepay["secret"], sepay["account"], axe
                 ),
                 *attendance_flow(browser, PREVIEW_ORIGIN, preview_context, account, axe),
+                *payroll_flow(browser, PREVIEW_ORIGIN, preview_context, account, axe),
                 *parent_flow(
                     browser, PREVIEW_ORIGIN, preview_context, account, sepay["secret"], sepay["account"], axe
                 ),
