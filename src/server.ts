@@ -11,6 +11,7 @@ import { createDb, type Db, withTenant } from "./db.ts";
 import { exceptionsRoute } from "./exceptions-api.ts";
 import { HttpError, principal, readJson } from "./http.ts";
 import { serveNotesUi } from "./notes-ui.ts";
+import { reconciliationRoute } from "./reconciliation-api.ts";
 import { handleSepayWebhook, secretFromEnv } from "./sepay/webhook.ts";
 import { EMAIL_RE } from "./tenants.ts";
 import { hasControlChars } from "./text.ts";
@@ -221,7 +222,8 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
       const catalog =
         catalogRoute(req.method ?? "", path) ??
         billingRoute(req.method ?? "", path) ??
-        exceptionsRoute(req.method ?? "", path);
+        exceptionsRoute(req.method ?? "", path) ??
+        reconciliationRoute(req.method ?? "", path);
       if (catalog) {
         const who = await principal(db, req);
         const [status, body] = await catalog[0]({ db, today }, req, who, catalog[1]);
