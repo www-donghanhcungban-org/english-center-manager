@@ -255,6 +255,56 @@ describe("contract khi chạy", () => {
       { email: "p@example.test", password: "mat-khau-dai-dai", role: "parent" },
       201,
     );
+    // kế toán (T-010)
+    const enrId = String(
+      (
+        await call(
+          base,
+          "POST",
+          "/v1/enrollments",
+          {
+            student_id: (
+              await check(
+                "/v1/students",
+                "post",
+                "/v1/students",
+                { full_name: "K", birth_date: "2000-01-01", branch_id: br.id },
+                201,
+              )
+            ).id,
+            class_id: cls.id,
+            start_date: "2027-01-01",
+          },
+          token,
+        )
+      ).json.id,
+    );
+    await check(
+      "/v1/enrollments/{id}/discounts",
+      "post",
+      `/v1/enrollments/${enrId}/discounts`,
+      { kind: "percent", value: 10, label: "x" },
+      201,
+    );
+    await check(
+      "/v1/enrollments/{id}/discounts",
+      "post",
+      `/v1/enrollments/${enrId}/discounts`,
+      { kind: "percent", value: 101, label: "x" },
+      422,
+    );
+    await check("/v1/invoices/generate", "post", "/v1/invoices/generate", { period: "2027-01" }, 200);
+    await check("/v1/invoices/generate", "post", "/v1/invoices/generate", { period: "bad" }, 422);
+    const invs = await check("/v1/invoices", "get", "/v1/invoices?period=2027-01", undefined, 200);
+    const first = (invs.items as { id: string; student_id: string }[])[0] as {
+      id: string;
+      student_id: string;
+    };
+    await check("/v1/students/{id}/ledger", "get", `/v1/students/${first.student_id}/ledger`, undefined, 200);
+    await check("/v1/students/{id}/ledger", "get", "/v1/students/khong-co/ledger", undefined, 404);
+    await check("/v1/receivables", "get", "/v1/receivables", undefined, 200);
+    await check("/v1/invoices/{id}/void", "post", `/v1/invoices/${first.id}/void`, undefined, 200);
+    await check("/v1/invoices/{id}/void", "post", "/v1/invoices/khong-co/void", undefined, 404);
     expect(problems).toEqual([]);
   });
 

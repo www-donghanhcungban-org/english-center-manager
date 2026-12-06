@@ -1,21 +1,15 @@
 // API danh mục (F-001, hợp đồng docs/api/API-CONTRACT-thu-hoc-phi.md §3): chi nhánh, giáo viên, lớp, học viên, phụ huynh, ghi danh,
 // nhập CSV học viên. Ghi: chỉ quản lý (403 cho vai khác). Đọc: lọc theo quan hệ của người gọi (src/authz.ts) — ngoài phạm vi = 404.
-import type { IncomingMessage } from "node:http";
 import { sql } from "kysely";
-import type { Principal } from "./auth.ts";
 import { requireRole, visibleClasses, visibleStudents } from "./authz.ts";
 import { activateStudent, ConsentError } from "./consent.ts";
 import { CsvError, parseCsv } from "./csv.ts";
 import { type Db, UUID_RE, withTenant } from "./db.ts";
-import { HttpError, readJson } from "./http.ts";
+import { type ApiResult, type AuthedHandler, HttpError, readJson } from "./http.ts";
 import { hasControlChars } from "./text.ts";
 
-export interface CatalogCtx {
-  db: Db;
-  today: () => string; // YYYY-MM-DD theo giờ Việt Nam
-}
-type Result = [number, unknown];
-type Handler = (ctx: CatalogCtx, req: IncomingMessage, who: Principal, id: string) => Promise<Result>;
+type Result = ApiResult;
+type Handler = AuthedHandler;
 
 export const MAX_IMPORT_BYTES = 1024 * 1024;
 export const MAX_IMPORT_ROWS = 2000;
