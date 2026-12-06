@@ -39,4 +39,4 @@ Với Claude Code: mở thư mục dự án và gọi `/factory` (toàn vòng đ
 
 ---
 
-Áp dụng quy trình X-Templates v3.39.0 (https://github.com/www-donghanhcungban-org/X-Templates).
+Áp dụng từ phiên bản v3.39.0 của dự án X-Templates (https://github.com/www-donghanhcungban-org/X-Templates).
