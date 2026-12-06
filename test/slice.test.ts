@@ -210,6 +210,7 @@ describe("migration", () => {
       );
       // Mọi bảng nghiệp vụ có tenant_id phải bật RLS + FORCE; thêm bảng mới thì thêm vào danh sách này (cố ý, không tự động).
       expect(rls.rows.map((r) => r.relname)).toEqual([
+        "bank_transactions",
         "branches",
         "class_assignments",
         "class_sessions",

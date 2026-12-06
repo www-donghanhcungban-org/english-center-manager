@@ -1159,6 +1159,76 @@
           }
         }
       }
+    },
+    "/v1/webhooks/sepay": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SepayPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookAck"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1766,6 +1836,57 @@
             "items": {
               "$ref": "#/components/schemas/ReceivableItem"
             }
+          }
+        }
+      },
+      "SepayPayload": {
+        "type": "object",
+        "required": ["id", "accountNumber", "transferType", "transferAmount", "transactionDate"],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "gateway": {
+            "type": "string"
+          },
+          "transactionDate": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          },
+          "code": {
+            "type": ["string", "null"]
+          },
+          "content": {
+            "type": "string"
+          },
+          "transferType": {
+            "type": "string"
+          },
+          "transferAmount": {
+            "type": "integer"
+          },
+          "accumulated": {
+            "type": "integer"
+          },
+          "subAccount": {
+            "type": ["string", "null"]
+          },
+          "referenceCode": {
+            "type": ["string", "null"]
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "WebhookAck": {
+        "type": "object",
+        "required": ["success"],
+        "properties": {
+          "success": {
+            "type": "boolean"
           }
         }
       }

@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../src/db.ts";
+import { registerBankAccount, signWebhook } from "../src/sepay/webhook.ts";
 import { call, dropDatabase, freshDatabase, loginAs, loginBurst, seedTenant, serve } from "./helpers.ts";
 
 type Schema = {
@@ -306,6 +307,43 @@ describe("contract khi chạy", () => {
     await check("/v1/invoices/{id}/void", "post", `/v1/invoices/${first.id}/void`, undefined, 200);
     await check("/v1/invoices/{id}/void", "post", "/v1/invoices/khong-co/void", undefined, 404);
     expect(problems).toEqual([]);
+  });
+
+  it("webhook SePay khớp schema đã khai", async () => {
+    const t = await seedTenant(db, "w");
+    await registerBankAccount(db, t.id, "777000111");
+    const secret = "bi-mat-hop-dong-0123456789ab";
+    const w = await serve(db, { sepaySecret: secret });
+    try {
+      const problems: string[] = [];
+      const post = async (body: unknown, want: number, sign = true) => {
+        const raw = JSON.stringify(body);
+        const ts = Math.floor(Date.now() / 1000);
+        const headers: Record<string, string> = { "x-sepay-timestamp": String(ts) };
+        if (sign) headers["x-sepay-signature"] = signWebhook(secret, ts, raw);
+        const res = await fetch(`${w.base}/v1/webhooks/sepay`, { method: "POST", headers, body: raw });
+        const json = (await res.json()) as Record<string, unknown>;
+        if (res.status !== want) problems.push(`webhook ${res.status} ≠ ${want}`);
+        problems.push(
+          ...conforms(schemaFor("/v1/webhooks/sepay", "post", res.status), json, `webhook ${res.status}`),
+        );
+      };
+      const ok = {
+        id: 4242,
+        transactionDate: "2027-01-05 10:00:00",
+        accountNumber: "777000111",
+        content: "HP",
+        transferType: "in",
+        transferAmount: 1000,
+      };
+      await post(ok, 200);
+      await post({ ...ok, transferAmount: 0 }, 400);
+      await post({ ...ok, accountNumber: "khong-co" }, 404);
+      await post(ok, 401, false);
+      expect(problems).toEqual([]);
+    } finally {
+      await w.close();
+    }
   });
 
   it("đăng nhập quá tải (503 busy) khớp schema đã khai", async () => {
