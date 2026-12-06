@@ -201,6 +201,52 @@ th {
 .alloc-row input {
   flex: 0 1 10rem;
 }
+.plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.att-session {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-bottom: 0.5rem;
+  text-align: left;
+}
+.att-student {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border-decorative);
+  border-radius: 0.5rem;
+}
+.att-student legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+.att-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  margin: 0.15rem 0.5rem 0.15rem 0;
+  padding: 0 0.6rem;
+  border: 1px solid var(--border-control);
+  border-radius: 0.5rem;
+  background: var(--surface-field);
+}
+.att-opt:has(input:checked) {
+  background: var(--surface-notice);
+  border-color: var(--primary);
+}
+.att-opt input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+}
+.att-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 /* Cuối tệp để thắng mọi `display` đặt bằng lớp có cùng độ ưu tiên (không cần !important). */
 [hidden] {
   display: none;

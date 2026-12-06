@@ -8,6 +8,7 @@ const MENUS = {
   manager: [
     "students",
     "classes",
+    "attendance",
     "invoices",
     "receivables",
     "exceptions",
@@ -17,7 +18,7 @@ const MENUS = {
     "users",
   ],
   accountant: ["invoices", "receivables", "exceptions", "reconcile", "students", "classes"],
-  teacher: ["classes", "students"],
+  teacher: ["attendance", "classes", "students"],
   parent: ["students", "ledger"],
 };
 const ROLE_LABEL = { manager: "Quản lý", accountant: "Kế toán", teacher: "Giáo viên", parent: "Phụ huynh" };
@@ -29,6 +30,7 @@ const TITLES = {
     parent: "Con của tôi",
   },
   classes: { manager: "Lớp học", accountant: "Lớp học", teacher: "Lớp của tôi", parent: "Lớp của con" },
+  attendance: { manager: "Điểm danh", teacher: "Điểm danh" },
   invoices: { manager: "Phiếu học phí", accountant: "Phiếu học phí" },
   receivables: { manager: "Công nợ", accountant: "Công nợ" },
   exceptions: { manager: "Giao dịch lệch", accountant: "Giao dịch lệch" },
@@ -53,6 +55,7 @@ const ERRORS = {
   email_taken: "Email đã được dùng.",
   busy: "Dịch vụ đang bận. Vui lòng thử lại sau.",
 };
+const ATTENDANCE_LABEL = { present: "Có mặt", excused_notice: "Vắng có phép", absent: "Vắng không phép" };
 const INVOICE_STATUS = { unpaid: "Chưa thu", paid: "Đã thu", void: "Đã hủy" };
 const BUCKET_LABEL = {
   current: "Chưa đến hạn",
@@ -668,6 +671,134 @@ const VIEWS = {
       ),
       panel,
     );
+  },
+
+  async attendance(view) {
+    const vnToday = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    const day = sessionStorage.getItem("att-day") || vnToday;
+    const sessions = (await api(`/v1/sessions?from=${day}&to=${day}`)).items;
+    const form = el("form", { class: "card", method: "get" }, el("h2", { text: "Buổi học trong ngày" }));
+    const [dl, dayInput] = field("att-day", "Ngày (giờ Việt Nam)", {
+      attrs: { type: "date", value: day, required: "" },
+    });
+    form.append(dl, dayInput, el("button", { type: "submit", text: "Xem" }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sessionStorage.setItem("att-day", $("att-day").value);
+      guarded(() => show("attendance"), "Đang tải…").then(() => report(""));
+    });
+    const panel = el("div", { id: "att-panel", "aria-live": "polite" });
+    const open = async (s) => {
+      const detail = await api(`/v1/classes/${s.class_id}/sessions/${s.session_date}`);
+      const groups = detail.roster.map((r) => {
+        const set = el("fieldset", { class: "att-student" }, el("legend", { text: r.full_name }));
+        for (const [value, label] of Object.entries(ATTENDANCE_LABEL)) {
+          const input = el("input", { type: "radio", name: `att-${r.student_id}`, value });
+          if (r.status === value) input.checked = true;
+          if (!detail.editable) input.disabled = true;
+          set.append(el("label", { class: "att-opt" }, input, el("span", { text: label })));
+        }
+        return set;
+      });
+      const save = () =>
+        guarded(async () => {
+          const marks = detail.roster
+            .map((r) => ({
+              student_id: r.student_id,
+              status: document.querySelector(`input[name="att-${r.student_id}"]:checked`)?.value,
+            }))
+            .filter((m) => m.status);
+          if (marks.length === 0) throw new Error("Hãy chọn trạng thái cho ít nhất một học viên.");
+          await api(`/v1/classes/${s.class_id}/sessions/${s.session_date}/attendance`, { marks });
+          await show("attendance");
+          report(`Đã lưu điểm danh ${marks.length}/${detail.roster.length} học viên.`);
+        });
+      const allPresent = () => {
+        for (const r of detail.roster) {
+          const none = !document.querySelector(`input[name="att-${r.student_id}"]:checked`);
+          if (none)
+            document.querySelector(`input[name="att-${r.student_id}"][value="present"]`).checked = true;
+        }
+      };
+      panel.replaceChildren(
+        el(
+          "div",
+          { class: "card", role: "group", "aria-label": "Điểm danh buổi học" },
+          el("h2", { text: `${detail.class_name} · ${detail.session_date}` }),
+          detail.roster.length === 0
+            ? el("p", { class: "muted", text: "Chưa có học viên nào đang học lớp này vào ngày này." })
+            : el("div", {}, ...groups),
+          detail.editable
+            ? el(
+                "div",
+                { class: "att-actions" },
+                el("button", { type: "button", text: "Đánh dấu số còn lại có mặt", onclick: allPresent }),
+                el("button", { type: "button", class: "primary", text: "Lưu điểm danh", onclick: save }),
+              )
+            : el("p", { class: "muted", text: "Buổi học chưa diễn ra, chưa điểm danh được." }),
+        ),
+      );
+      panel.scrollIntoView?.({ block: "nearest" });
+    };
+    const list = sessions.length
+      ? el(
+          "ul",
+          { class: "plain att-sessions" },
+          ...sessions.map((s) =>
+            el(
+              "li",
+              {},
+              el("button", {
+                type: "button",
+                class: "att-session",
+                text: `${s.class_name} — ${s.marked}/${s.enrolled} học viên đã điểm danh`,
+                onclick: () => guarded(() => open(s), "Đang tải…").then(() => report("")),
+              }),
+            ),
+          ),
+        )
+      : el("p", { class: "muted", text: "Không có buổi học nào trong ngày này." });
+    view.append(form, el("div", { class: "card" }, list), panel);
+    if (me.role !== "manager") return;
+    const classes = (await api("/v1/classes")).items;
+    const add = el(
+      "form",
+      { class: "card", method: "post" },
+      el("h2", { text: "Thêm buổi học vào lịch lớp" }),
+    );
+    const [cl, cls] = field("s-class", "Lớp", { tag: "select" });
+    cls.append(...classes.map((c) => el("option", { value: c.id, text: c.name })));
+    const [fl, from] = field("s-from", "Buổi đầu (ngày)", {
+      attrs: { type: "date", value: day, required: "" },
+    });
+    const [ul, until] = field("s-until", "Lặp hằng tuần đến ngày (để trống = chỉ một buổi)", {
+      attrs: { type: "date" },
+    });
+    add.append(
+      cl,
+      cls,
+      fl,
+      from,
+      ul,
+      until,
+      el("button", { type: "submit", class: "primary", text: "Thêm buổi" }),
+    );
+    add.addEventListener("submit", (e) => {
+      e.preventDefault();
+      guarded(async () => {
+        const dates = [];
+        const last = $("s-until").value || $("s-from").value;
+        for (let d = new Date(`${$("s-from").value}T00:00:00Z`); d <= new Date(`${last}T00:00:00Z`); ) {
+          dates.push(d.toISOString().slice(0, 10));
+          d = new Date(d.getTime() + 7 * 86_400_000);
+        }
+        if (dates.length === 0 || dates.length > 400) throw new Error("Khoảng ngày chưa hợp lệ.");
+        const r = await api(`/v1/classes/${$("s-class").value}/sessions`, { dates });
+        await show("attendance");
+        report(`Đã thêm ${r.created} buổi, bỏ qua ${r.skipped} buổi đã có.`);
+      });
+    });
+    view.append(add);
   },
 
   async reconcile(view) {
