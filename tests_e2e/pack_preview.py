@@ -1,4 +1,4 @@
-"""Kiểm luồng ghi chú trên bản dev của dự án sinh từ gói web-api-ts.
+"""Kiểm luồng danh mục (đăng nhập, tạo cơ sở, đọc lại ở phiên mới) trên bản dev của dự án sinh từ gói web-api-ts.
 
 Chạy từ gốc dự án sau `xt.py deploy run --env dev`. File bằng chứng chỉ ghi sau khi trình duyệt
 thấy dữ liệu đã lưu trong hai phiên tách biệt và bản đang phục vụ khớp artifact đã kiểm.
@@ -58,7 +58,7 @@ def preview_request(route: Route) -> None:
 def preview_context(browser: Browser) -> BrowserContext:
     context = browser.new_context(service_workers="block")
     context.route("**/*", preview_request)
-    # Gói notes dùng HTTP. Phiên có tài khoản thử không cần mở WebSocket.
+    # Ứng dụng dùng HTTP. Phiên có tài khoản thử không cần mở WebSocket.
     context.route_web_socket("**/*", lambda socket: socket.close())
     return context
 
@@ -71,7 +71,7 @@ def login(page: Page, account: dict[str, str]) -> None:
     with page.expect_response(lambda r: r.url == PREVIEW_ORIGIN + "/v1/login" and r.request.method == "POST") as result:
         page.locator("#login-form").get_by_role("button", name="Đăng nhập").click()
     require(result.value.status == 200, "Không đăng nhập được vào API")
-    expect(page.locator("#note-form")).to_be_visible()
+    expect(page.locator("#menu")).to_be_visible()
 
 
 def served_digest(context: BrowserContext, expected_digest: str) -> str:
@@ -83,33 +83,40 @@ def served_digest(context: BrowserContext, expected_digest: str) -> str:
     return observed
 
 
+def open_branches(page: Page) -> None:
+    page.locator('#menu button[data-view="branches"]').click()
+    expect(page.locator("#b-name")).to_be_visible()
+
+
 def browser_flow(expected_digest: str, account: dict[str, str]) -> str:
-    body = "Kiểm thử ghi chú " + uuid4().hex
+    name = "Cơ sở kiểm thử " + uuid4().hex[:12]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get("XT_E2E_CHROMIUM"))
         with preview_context(browser) as first:
             observed = served_digest(first, expected_digest)
             page = first.new_page()
             login(page, account)
-            page.locator("#note-body").fill(body)
+            open_branches(page)
+            page.locator("#b-name").fill(name)
             with page.expect_response(
-                lambda r: r.url == PREVIEW_ORIGIN + "/v1/notes" and r.request.method == "POST"
+                lambda r: r.url == PREVIEW_ORIGIN + "/v1/branches" and r.request.method == "POST"
             ) as saved:
-                page.locator("#note-form").get_by_role("button", name="Lưu ghi chú").click()
-            require(saved.value.status == 201, "API chưa tạo ghi chú")
-            note = saved.value.json()
-            require(note["body"] == body and bool(note["id"]), "API trả ghi chú khác nội dung đã nhập")
-            expect(page.locator("#notes-list")).to_contain_text(body)
+                page.locator("form.card").get_by_role("button", name="Thêm").click()
+            require(saved.value.status == 201, "API chưa tạo cơ sở")
+            branch_id = saved.value.json()["id"]
+            require(bool(branch_id), "API không trả id cơ sở")
+            expect(page.locator("table")).to_contain_text(name)
         with preview_context(browser) as second:
             page = second.new_page()
+            login(page, account)
             with page.expect_response(
-                lambda r: r.url == PREVIEW_ORIGIN + "/v1/notes" and r.request.method == "GET"
+                lambda r: r.url == PREVIEW_ORIGIN + "/v1/branches" and r.request.method == "GET"
             ) as loaded:
-                login(page, account)
-            require(loaded.value.status == 200, "Không lấy lại được ghi chú từ API")
-            matches = [item for item in loaded.value.json()["notes"] if item["id"] == note["id"]]
-            require(len(matches) == 1 and matches[0]["body"] == body, "Ghi chú không tồn tại ở phiên mới")
-            expect(page.locator("#notes-list")).to_contain_text(body)
+                open_branches(page)
+            require(loaded.value.status == 200, "Không lấy lại được cơ sở từ API")
+            matches = [item for item in loaded.value.json()["items"] if item["id"] == branch_id]
+            require(len(matches) == 1 and matches[0]["name"] == name, "Cơ sở không tồn tại ở phiên mới")
+            expect(page.locator("table")).to_contain_text(name)
         browser.close()
     return observed
 
@@ -132,7 +139,7 @@ def preview_receipt(output: Path) -> None:
         "subject": current["subject"],
         "served_digest": observed,
         "artifact_sha256": artifact,
-        "checks": ["login", "create-note", "reload-note"],
+        "checks": ["login", "create-branch", "reload-branch"],
         "elapsed_seconds": round(time.monotonic() - start, 3),
         "run_url": run_url,
     }
@@ -142,7 +149,7 @@ def preview_receipt(output: Path) -> None:
         draft.write("\n")
         draft.close()
         os.link(draft.name, output)
-    print(f"Đã xác nhận luồng ghi chú ở bản {observed}.")
+    print(f"Đã xác nhận luồng danh mục ở bản {observed}.")
 
 
 def ui_matrix(axe: Path, output: Path) -> int:

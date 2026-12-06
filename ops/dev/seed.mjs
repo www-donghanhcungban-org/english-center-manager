@@ -32,7 +32,7 @@ try {
         .select("tenant_id")
         .where("email", "=", email)
         .executeTakeFirst();
-      if (!user) await createUser(tx, id, email, password);
+      if (!user) await createUser(tx, id, email, password, "manager");
       else if (user.tenant_id !== id) throw new Error("Tài khoản dev không thuộc đúng tenant");
     }
   });
