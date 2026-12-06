@@ -33,3 +33,6 @@ Trên starter đã scaffold, `python3 tests_e2e/pack_preview.py --ui-matrix THU_
 
 ## Luồng điểm danh (T-017)
 `tests_e2e/pack_attendance.py`: giáo viên điểm danh trên điện thoại 360 px (chọn trạng thái → lưu → phiên mới đọc lại và sửa), quản lý thêm lịch lặp hằng tuần, kế toán không thấy mục Điểm danh; axe ở màn điểm danh. Chạy riêng: `python3 tests_e2e/pack_attendance.py --origin http://127.0.0.1:3000 --email … --password …`. `preview.sh` chạy cùng luồng thu học phí.
+
+## Cổng phụ huynh (T-020)
+`tests_e2e/pack_parent.py`: phụ huynh trên 360 px thấy khoản cần đóng, mã thanh toán và mã VietQR (khi tài khoản nhận tiền có `bank_bin`), chuyển khoản đúng mã qua webhook ký → phiên mới thấy hết nợ; axe ở cả hai trạng thái. Chạy riêng: `python3 tests_e2e/pack_parent.py --origin … --email … --password … --secret … --account 0011223344`. Mã QR đã được giải mã độc lập bằng OpenCV từ ảnh chụp trình duyệt (xem test/qr.test.ts).
