@@ -189,6 +189,14 @@ export interface Database {
     created_at: Generated<Date>;
   };
   class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };
+  teaching_records: {
+    tenant_id: Generated<string>;
+    class_id: string;
+    session_date: string;
+    teacher_id: string;
+    confirmed_by: string;
+    confirmed_at: Generated<Date>;
+  };
   attendance: {
     tenant_id: Generated<string>;
     class_id: string;

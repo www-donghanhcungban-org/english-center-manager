@@ -18,6 +18,7 @@ import { reconciliationRoute } from "./reconciliation-api.ts";
 import { handleSepayWebhook, secretFromEnv } from "./sepay/webhook.ts";
 import { EMAIL_RE } from "./tenants.ts";
 import { hasControlChars } from "./text.ts";
+import { timesheetRoute } from "./timesheet-api.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -229,7 +230,8 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
         reconciliationRoute(req.method ?? "", path) ??
         attendanceRoute(req.method ?? "", path) ??
         bankAccountsRoute(req.method ?? "", path) ??
-        parentRoute(req.method ?? "", path);
+        parentRoute(req.method ?? "", path) ??
+        timesheetRoute(req.method ?? "", path);
       if (catalog) {
         const who = await principal(db, req);
         const [status, body] = await catalog[0]({ db, today }, req, who, catalog[1]);

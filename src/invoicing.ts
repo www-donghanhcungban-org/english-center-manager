@@ -6,7 +6,14 @@ import type { Db, Tx } from "./db.ts";
 import { withTenant } from "./db.ts";
 import { postEntry } from "./ledger.ts";
 import { generatePaymentCode } from "./payment-code.ts";
-import { computeInvoice, type Discount, isPeriod, periodBounds, type TuitionRule } from "./tuition/index.ts";
+import {
+  type Attendance,
+  computeInvoice,
+  type Discount,
+  isPeriod,
+  periodBounds,
+  type TuitionRule,
+} from "./tuition/index.ts";
 
 export class InvoicingError extends Error {
   readonly code: "invalid_input" | "invalid_state" | "not_found";
@@ -82,13 +89,18 @@ export async function generateInvoices(
           .where("enrollment_id", "=", e.enrollment_id)
           .execute()
       ).map((d) => ({ kind: d.kind, value: d.value }));
+      const rule = ruleFromJson(e.tuition_rule);
       const result = computeInvoice({
-        rule: ruleFromJson(e.tuition_rule),
+        rule,
         period: input.period,
         startDate: e.start_date,
         endDate: e.end_date,
         sessions,
         discounts,
+        // Theo buổi: vắng có phép báo trước ≥ 24 giờ (điểm danh `excused_notice`) không tính phí; buổi chưa điểm danh hoặc vắng không phép vẫn tính.
+        ...(rule.type === "per_session"
+          ? { attendance: await attendanceInPeriod(tx, e.class_id, e.student_id, first, last) }
+          : {}),
       });
       if (result.kind === "skip") {
         if (result.reason === "not_enrolled") continue;
@@ -137,6 +149,24 @@ export async function generateInvoices(
     }
     return { created, skipped };
   });
+}
+
+async function attendanceInPeriod(
+  tx: Tx,
+  classId: string,
+  studentId: string,
+  first: string,
+  last: string,
+): Promise<Record<string, Attendance>> {
+  const rows = await tx
+    .selectFrom("attendance")
+    .select(["session_date", "status"])
+    .where("class_id", "=", classId)
+    .where("student_id", "=", studentId)
+    .where("session_date", ">=", first)
+    .where("session_date", "<=", last)
+    .execute();
+  return Object.fromEntries(rows.map((r) => [r.session_date, r.status]));
 }
 
 async function freshCode(tx: Tx): Promise<string> {

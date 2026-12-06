@@ -30,7 +30,7 @@
 `tuition_rule` là một trong:
 - `{"type":"monthly","amount_vnd":N}` — mỗi kỳ (tháng) một khoản N.
 - `{"type":"course","total_vnd":N,"months":M}` — thu một lần ở kỳ đầu tiên của học viên (kỳ chứa `start_date`), các kỳ sau không sinh phiếu.
-- `{"type":"per_session","amount_vnd":N}` — N × số buổi tính phí trong kỳ (dùng ở lát 5, **chưa thuộc bộ nghiệm thu T-002**).
+- `{"type":"per_session","amount_vnd":N}` — N × số buổi tính phí trong kỳ: mọi buổi trong `sessions` thuộc kỳ và từ `start_date` (đến `end_date` nếu có), trừ buổi có điểm danh `excused_notice` của chính học viên đó (§9, §11 mục 1). Buổi chưa điểm danh, `present`, `absent` đều tính phí. Phiếu đã sinh không đổi khi điểm danh sửa về sau (**chưa thuộc bộ nghiệm thu T-002**).
 
 Tính tiền một phiếu (đồng, số nguyên), theo thứ tự: (1) cơ sở = `amount_vnd` (monthly) hoặc `total_vnd` (course); (2) monthly với `start_date` nằm trong kỳ: cơ sở = làm tròn xuống `amount_vnd × buổi còn lại / tổng buổi của kỳ`, trong đó buổi còn lại = số ngày trong `sessions` thuộc kỳ và ≥ `start_date`; (3) trừ các giảm giá `percent` (cộng dồn phần trăm, làm tròn xuống đồng); (4) rồi trừ các giảm giá `amount`; (5) kết quả < 0 thì 0. Kết quả 0 → **không sinh phiếu**, ghi nhận bỏ qua. *Mặc định chờ chủ trung tâm xác nhận (Q-1).*
 
@@ -119,3 +119,17 @@ Buổi học = một dòng `(lớp, ngày)` trong lịch của lớp (§3 `sessi
 - `invoices` chỉ gồm phiếu `unpaid` (phiếu `paid`/`void` không hiện), sắp theo kỳ; `children` sắp theo tên. Con của phụ huynh khác, của trung tâm khác không bao giờ xuất hiện.
 - `bank` = tài khoản nhận tiền cũ nhất của trung tâm (`null` nếu chưa khai). Nội dung chuyển khoản = `payment_code` của phiếu — bộ khớp ở §5 dựa vào đúng mã này.
 - `qr` = mã VietQR (chuẩn NAPAS 247) có sẵn số tiền `amount_vnd` và nội dung `payment_code`, dựng tại máy chủ: `payload` là chuỗi nội dung QR (kết thúc bằng CRC-16/CCITT-FALSE), `size` số module mỗi cạnh, `path` là SVG path với đơn vị = một module (máy khách tự vẽ, thêm viền trống 4 module). `qr = null` khi tài khoản chưa khai `bank_bin` hoặc số tài khoản không dựng được QR (khi đó giao diện chỉ hiện hướng dẫn bằng chữ: số tài khoản, số tiền, nội dung).
+
+## 11. Chấm công giáo viên (F-006, T-018; hợp đồng v3 — thêm)
+Công = buổi học đã diễn ra mà **quản lý xác nhận** do giáo viên nào dạy. Đây là đầu vào duy nhất của bảng lương (T-019).
+| Method | Path | Mô tả | Thành công |
+|---|---|---|---|
+| GET | `/v1/timesheet/pending?from=&to=` | `manager`: buổi đã qua (≤ hôm nay giờ VN), đã có điểm danh, chưa xác nhận; mặc định từ ngày 1 của tháng hiện tại đến hôm nay | 200 `{"items":[{"class_id","class_name","session_date","marked":n,"teachers":[{"teacher_id","full_name"}]}]}` — `teachers` = người được phân công lớp vào ngày đó (gợi ý) |
+| POST | `/v1/classes/{id}/sessions/{day}/confirm` | `manager`: `{"teacher_id"?}` xác nhận buổi đã dạy | 200 `{"class_id","session_date","teacher_id","teacher_name","confirmed_at"}` |
+| POST | `/v1/classes/{id}/sessions/{day}/unconfirm` | `manager`: bỏ xác nhận | 200 `{"status":"unconfirmed"}` |
+| GET | `/v1/timesheet?from=&to=&teacher_id=` | `manager` xem mọi giáo viên; `teacher` chỉ thấy công của chính mình (bỏ qua `teacher_id` của người khác → danh sách rỗng); mặc định từ ngày 1 của tháng đến hôm nay | 200 `{"items":[{"teacher_id","teacher_name","count":n,"sessions":[{"class_id","class_name","session_date"}]}]}` — sắp theo tên giáo viên rồi ngày |
+
+1. **Điều kiện xác nhận:** buổi tồn tại (không → 404); không ở tương lai và đã có ít nhất một dòng điểm danh (không → 409 `invalid_state`). Giáo viên mặc định = người được phân công lớp vào `day`; có 0 hoặc ≥ 2 người thì phải gửi `teacher_id` (thiếu → 422 `invalid_input`). `teacher_id` lạ hoặc đã `active:false` → 422.
+2. **Một buổi một bản ghi:** xác nhận lại cùng giáo viên → 200 (lũy đẳng, không đổi gì); khác giáo viên → 409 `invalid_state` — phải `unconfirm` rồi `confirm` lại (dạy thay cũng đi đường này). `unconfirm` buổi chưa xác nhận → 404.
+3. Khoảng `from`–`to` tối đa 93 ngày, sai định dạng/đảo ngược/quá dài → 422. Vai `accountant`, `parent` → 403 mọi endpoint này; `teacher` chỉ được `GET /v1/timesheet`.
+4. Điểm danh vẫn sửa được sau khi xác nhận cho tới khi kỳ lương khoá (T-019).

@@ -377,6 +377,58 @@ describe("contract khi chạy", () => {
       marks,
       404,
     );
+    // chấm công (T-018): quản lý có giáo viên được phân công qua lớp mới tạo
+    const tch = await check("/v1/teachers", "post", "/v1/teachers", { full_name: "GV chấm công" }, 201);
+    const cls2 = await check(
+      "/v1/classes",
+      "post",
+      "/v1/classes",
+      {
+        branch_id: br.id,
+        name: "L2",
+        tuition_rule: { type: "monthly", amount_vnd: 1 },
+        sessions: ["2026-01-05", "2099-01-05"],
+        teacher_id: tch.id,
+        teacher_from: "2020-01-01",
+      },
+      201,
+    );
+    const stc = await check(
+      "/v1/students",
+      "post",
+      "/v1/students",
+      { full_name: "E", birth_date: "2000-01-01", branch_id: br.id },
+      201,
+    );
+    await call(
+      base,
+      "POST",
+      "/v1/enrollments",
+      { student_id: stc.id, class_id: cls2.id, start_date: "2020-01-01" },
+      token,
+    );
+    const tp = `/v1/classes/${String(cls2.id)}/sessions`;
+    await check("/v1/classes/{id}/sessions/{day}/confirm", "post", `${tp}/2026-01-05/confirm`, {}, 409); // chưa điểm danh
+    await check(
+      "/v1/classes/{id}/sessions/{day}/attendance",
+      "post",
+      `${tp}/2026-01-05/attendance`,
+      { marks: [{ student_id: stc.id, status: "present" }] },
+      200,
+    );
+    await check(
+      "/v1/timesheet/pending",
+      "get",
+      "/v1/timesheet/pending?from=2026-01-01&to=2026-01-31",
+      undefined,
+      200,
+    );
+    await check("/v1/timesheet/pending", "get", "/v1/timesheet/pending?from=hom-nay", undefined, 422);
+    await check("/v1/classes/{id}/sessions/{day}/confirm", "post", `${tp}/2026-01-05/confirm`, {}, 200);
+    await check("/v1/timesheet", "get", "/v1/timesheet?from=2026-01-01&to=2026-01-31", undefined, 200);
+    await check("/v1/timesheet", "get", "/v1/timesheet?from=2026-02-01&to=2026-01-01", undefined, 422);
+    await check("/v1/classes/{id}/sessions/{day}/unconfirm", "post", `${tp}/2026-01-05/unconfirm`, {}, 200);
+    await check("/v1/classes/{id}/sessions/{day}/unconfirm", "post", `${tp}/2026-01-05/unconfirm`, {}, 404);
     // tài khoản ngân hàng + cổng phụ huynh (T-020)
     await check(
       "/v1/bank-accounts",
