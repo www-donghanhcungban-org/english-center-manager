@@ -1,6 +1,12 @@
 // Engine luật học phí (T-008; SPEC S-003, hợp đồng §3 và §8.1). Hàm thuần: không DB, không đồng hồ.
 import { describe, expect, it } from "vitest";
-import { computeInvoice, type Discount, type InvoiceInput, TuitionError } from "../src/tuition/index.ts";
+import {
+  computeInvoice,
+  type Discount,
+  type InvoiceInput,
+  periodBounds,
+  TuitionError,
+} from "../src/tuition/index.ts";
 
 // 8 buổi trong 2027-01, từ ngày 16 còn 4 buổi (khớp S-003).
 const JAN8 = [
@@ -151,6 +157,23 @@ describe("ca biên", () => {
     expect(amount(base({ rule: { type: "monthly", amountVnd: big }, startDate: "2027-01-16" }))).toBe(
       big / 2,
     );
+  });
+});
+
+describe("ngày đầu/cuối kỳ", () => {
+  it("đúng cho tháng 28/29/30/31 ngày và năm nhuận", () => {
+    expect(periodBounds("2027-02")).toEqual({ first: "2027-02-01", last: "2027-02-28" });
+    expect(periodBounds("2028-02").last).toBe("2028-02-29");
+    expect(periodBounds("2100-02").last).toBe("2100-02-28"); // 2100 không nhuận
+    expect(periodBounds("2027-04").last).toBe("2027-04-30");
+    expect(periodBounds("2027-12").last).toBe("2027-12-31");
+    expect(() => periodBounds("2027-00")).toThrow(TuitionError);
+  });
+  it("ghi danh ngày 30/31 của tháng 2 không thuộc kỳ 2027-02", () => {
+    expect(amount(base({ period: "2027-02", startDate: "2027-03-01", sessions: [] }))).toBe(
+      "skip:not_enrolled",
+    );
+    expect(amount(base({ period: "2027-02", startDate: "2027-02-28", sessions: [] }))).toBe(1_800_000);
   });
 });
 

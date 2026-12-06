@@ -42,6 +42,15 @@ export function isPeriod(v: string): boolean {
   return PERIOD_RE.test(v);
 }
 
+// Ngày đầu và ngày cuối THẬT của kỳ (28/29/30/31) — dùng được cả làm tham số so sánh `date` ở CSDL.
+export function periodBounds(period: string): { first: string; last: string } {
+  if (!isPeriod(period)) throw new TuitionError(`kỳ không hợp lệ: ${period}`);
+  const y = Number(period.slice(0, 4));
+  const m = Number(period.slice(5, 7));
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { first: `${period}-01`, last: `${period}-${String(lastDay).padStart(2, "0")}` };
+}
+
 function assertDay(v: string, what: string): void {
   if (!DAY_RE.test(v) || new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) !== v) {
     throw new TuitionError(`${what} không phải ngày YYYY-MM-DD hợp lệ: ${v}`);
@@ -80,8 +89,7 @@ export function computeInvoice(input: InvoiceInput): InvoiceResult {
   assertDay(input.startDate, "startDate");
   if (input.endDate) assertDay(input.endDate, "endDate");
   for (const s of input.sessions) assertDay(s, "buổi học");
-  const first = `${input.period}-01`;
-  const last = `${input.period}-31`; // so từ điển: mọi ngày hợp lệ của kỳ ≤ "-31"
+  const { first, last } = periodBounds(input.period);
   if (input.startDate > last || (input.endDate && input.endDate < first)) {
     return { kind: "skip", reason: "not_enrolled" };
   }
