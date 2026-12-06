@@ -21,6 +21,7 @@ function mapErr(err: unknown): never {
   if (err instanceof ExceptionError) {
     if (err.code === "invalid_input") throw invalid();
     if (err.code === "invalid_state") throw new HttpError(409, "invalid_state");
+    if (err.code === "period_locked") throw new HttpError(409, "period_locked");
     throw notFound();
   }
   throw err;

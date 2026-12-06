@@ -93,3 +93,10 @@
 - Chọn: Bảng bank_accounts (số tài khoản → tenant) tra sau khi xác thực HMAC bằng một secret toàn hệ thống; bản thô lưu text nguyên byte + sha256
 - Lý do (tiêu chí chất lượng cuối): (1) Đúng và an toàn: chữ ký kiểm trên byte gốc trước khi chạm DB; tenant lấy từ tài khoản ngân hàng đã đăng ký, không từ dữ liệu người gọi tự khai; text giữ nguyên byte và chịu được \u0000 mà jsonb từ chối (payload sai vẫn lưu được để điều tra, SPEC §6). (3) Giữ đúng đường dẫn hợp đồng /v1/webhooks/sepay; không khoá cứng một tenant. Giai đoạn 1 chạy một secret chung; secret theo từng trung tâm là mở rộng giai đoạn 2.
 - Đường lùi: Migration 0011 có down; chuyển sang secret theo tenant bằng cột bank_accounts.secret_ref và tra tenant trước khi kiểm chữ ký
+
+### D-014 · 2026-12-06T18:18:28+00:00 · Khoá ngày đối soát khi còn giao dịch lệch chưa xử lý?
+
+- Phương án: (1) Cho khoá (hợp đồng §8.6: sau khoá, xử lý lệch của ngày đó trả 409 period_locked; UI cảnh báo và đòi xác nhận) · (2) Từ chối khoá khi còn lệch mở · (3) Cho khoá và vẫn cho xử lý lệch cũ ghi vào ngày mở
+- Chọn: Cho khoá (hợp đồng §8.6: sau khoá, xử lý lệch của ngày đó trả 409 period_locked; UI cảnh báo và đòi xác nhận)
+- Lý do (tiêu chí chất lượng cuối): (1) Đúng theo hợp đồng và S-008 (tổng có cả lệch còn mở; ngày khoá không đổi số); hợp đồng đã khoá nên bộ nghiệm thu độc lập sẽ kiểm đúng hành vi này. Rủi ro kẹt lệch cũ giảm bằng cảnh báo + xác nhận ở UI. Cần bút toán điều chỉnh (backlog lát sau) để xử lý nốt lệch của ngày đã khoá — trình chủ trung tâm ở stage submit.
+- Đường lùi: Đổi sang phương án 3: bỏ kiểm period_locked trong openException, ghi nhận ngày điều chỉnh vào bút toán

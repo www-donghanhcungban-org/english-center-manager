@@ -5,8 +5,18 @@ let token = "";
 let me = null;
 
 const MENUS = {
-  manager: ["students", "classes", "invoices", "receivables", "exceptions", "branches", "teachers", "users"],
-  accountant: ["invoices", "receivables", "exceptions", "students", "classes"],
+  manager: [
+    "students",
+    "classes",
+    "invoices",
+    "receivables",
+    "exceptions",
+    "reconcile",
+    "branches",
+    "teachers",
+    "users",
+  ],
+  accountant: ["invoices", "receivables", "exceptions", "reconcile", "students", "classes"],
   teacher: ["classes", "students"],
   parent: ["students", "ledger"],
 };
@@ -22,6 +32,7 @@ const TITLES = {
   invoices: { manager: "Phiếu học phí", accountant: "Phiếu học phí" },
   receivables: { manager: "Công nợ", accountant: "Công nợ" },
   exceptions: { manager: "Giao dịch lệch", accountant: "Giao dịch lệch" },
+  reconcile: { manager: "Đối soát ngày", accountant: "Đối soát ngày" },
   ledger: { parent: "Học phí của con" },
   branches: { manager: "Cơ sở" },
   teachers: { manager: "Giáo viên" },
@@ -37,6 +48,7 @@ const ERRORS = {
   invalid_csv: "Tệp CSV không đọc được hoặc thiếu cột full_name, birth_date.",
   too_many_rows: "Tệp quá dài (tối đa 2000 dòng).",
   invalid_state: "Thao tác không phù hợp với trạng thái hiện tại.",
+  period_locked: "Ngày này đã khoá. Không sửa được số liệu của ngày đã khoá.",
   conflict: "Dữ liệu đã tồn tại.",
   email_taken: "Email đã được dùng.",
   busy: "Dịch vụ đang bận. Vui lòng thử lại sau.",
@@ -650,6 +662,97 @@ const VIEWS = {
         ),
       ),
       panel,
+    );
+  },
+
+  async reconcile(view) {
+    const vnToday = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    const day = sessionStorage.getItem("rec-day") || vnToday;
+    const r = await api(`/v1/reconciliation/${day}`);
+    const form = el("form", { class: "card", method: "get" }, el("h2", { text: "Đối soát theo ngày" }));
+    const [dl, dayInput] = field("r-day", "Ngày (giờ Việt Nam)", {
+      attrs: { type: "date", value: day, required: "" },
+    });
+    form.append(dl, dayInput, el("button", { type: "submit", text: "Xem" }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sessionStorage.setItem("rec-day", $("r-day").value);
+      guarded(() => show("reconcile"), "Đang tải…").then(() => report(""));
+    });
+    const lines = [
+      ["Tổng tiền vào", r.total_in_vnd],
+      ["Đã tự gạch nợ", r.auto_matched_vnd],
+      ["Đã gán tay", r.manually_assigned_vnd],
+      ["Lệch đang mở", r.open_exceptions_vnd],
+      ["Lệch đã xử lý (hoàn/bỏ qua)", r.resolved_other_vnd],
+    ].map(([k, v]) => [k, money(v)]);
+    const closeCard = el(
+      "div",
+      { class: "card" },
+      el("p", { text: r.locked ? `Ngày ${day} đã khoá.` : `Ngày ${day} chưa khoá.` }),
+    );
+    if (!r.locked) {
+      const warn = r.open_exceptions_vnd > 0;
+      const confirmBox = el("input", { type: "checkbox", id: "r-confirm" });
+      if (warn) {
+        closeCard.append(
+          el("p", {
+            class: "muted",
+            text: `Còn ${money(r.open_exceptions_vnd)} giao dịch lệch chưa xử lý. Sau khi khoá, những giao dịch này không xử lý được nữa (cần bút toán điều chỉnh).`,
+          }),
+          confirmBox,
+          el("label", { for: "r-confirm", text: "Tôi hiểu và vẫn muốn khoá ngày" }),
+        );
+      }
+      closeCard.append(
+        el("button", {
+          type: "button",
+          class: "primary",
+          text: "Khoá ngày",
+          onclick: () =>
+            guarded(async () => {
+              if (warn && !$("r-confirm").checked) throw new Error("Hãy tick xác nhận trước khi khoá ngày.");
+              await api(`/v1/reconciliation/${day}/close`, {});
+              await show("reconcile");
+              report("Đã khoá ngày.");
+            }),
+        }),
+      );
+    }
+    const importCard = el(
+      "form",
+      { class: "card", method: "post" },
+      el("h2", { text: "Nhập sao kê (bù giao dịch lỡ webhook)" }),
+      el("p", {
+        class: "muted",
+        text: "Cột: reference_code, transaction_date (YYYY-MM-DD HH:mm:ss), account_number, amount_vnd, content, transfer_type (in/out).",
+      }),
+    );
+    const [cl, csv] = field("r-csv", "Dán nội dung CSV", {
+      tag: "textarea",
+      attrs: { rows: "6", spellcheck: "false" },
+    });
+    importCard.append(
+      cl,
+      csv,
+      el("button", { type: "submit", class: "primary", text: "Nhập sao kê" }),
+      el("div", { id: "r-result", "aria-live": "polite" }),
+    );
+    importCard.addEventListener("submit", (e) => {
+      e.preventDefault();
+      guarded(async () => {
+        const out = await api("/v1/bank-transactions/import", { csv: $("r-csv").value });
+        await show("reconcile");
+        $("r-result").textContent =
+          `Đã nhập ${out.created} dòng mới, bỏ qua ${out.skipped} dòng trùng, ${out.flagged} dòng thành giao dịch lệch.`;
+        report("");
+      });
+    });
+    view.append(
+      form,
+      el("div", { class: "card" }, table(["Khoản", "Số tiền"], lines, "")),
+      closeCard,
+      importCard,
     );
   },
 

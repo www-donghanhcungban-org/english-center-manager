@@ -1411,6 +1411,160 @@
           }
         }
       }
+    },
+    "/v1/reconciliation/{day}": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reconciliation/{day}/close": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DayLocked"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/bank-transactions/import": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatementInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2161,6 +2315,100 @@
         "properties": {
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "DayReport": {
+        "type": "object",
+        "required": [
+          "day",
+          "total_in_vnd",
+          "auto_matched_vnd",
+          "manually_assigned_vnd",
+          "open_exceptions_vnd",
+          "resolved_other_vnd",
+          "locked"
+        ],
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "total_in_vnd": {
+            "type": "integer"
+          },
+          "auto_matched_vnd": {
+            "type": "integer"
+          },
+          "manually_assigned_vnd": {
+            "type": "integer"
+          },
+          "open_exceptions_vnd": {
+            "type": "integer"
+          },
+          "resolved_other_vnd": {
+            "type": "integer"
+          },
+          "locked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DayLocked": {
+        "type": "object",
+        "required": ["locked"],
+        "properties": {
+          "locked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StatementInput": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["reference_code", "transaction_date", "account_number", "amount_vnd"],
+              "properties": {
+                "reference_code": {
+                  "type": "string"
+                },
+                "transaction_date": {
+                  "type": "string"
+                },
+                "account_number": {
+                  "type": "string"
+                },
+                "amount_vnd": {
+                  "type": "integer"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "transfer_type": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "csv": {
+            "type": "string"
+          }
+        }
+      },
+      "StatementResult": {
+        "type": "object",
+        "required": ["created", "skipped", "flagged"],
+        "properties": {
+          "created": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "flagged": {
+            "type": "integer"
           }
         }
       }

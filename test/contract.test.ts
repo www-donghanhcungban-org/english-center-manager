@@ -384,6 +384,31 @@ describe("contract khi chạy", () => {
         { outcome: "ignored", note: "thử" },
         409,
       );
+      const day = new Date().toISOString().slice(0, 10);
+      await call2("GET", `/v1/reconciliation/${day}`, "/v1/reconciliation/{day}", undefined, 200);
+      await call2("GET", "/v1/reconciliation/xyz", "/v1/reconciliation/{day}", undefined, 422);
+      await call2("POST", "/v1/reconciliation/xyz/close", "/v1/reconciliation/{day}/close", undefined, 422);
+      await call2(
+        "POST",
+        `/v1/reconciliation/${day}/close`,
+        "/v1/reconciliation/{day}/close",
+        undefined,
+        200,
+      );
+      const row = {
+        reference_code: "FT1",
+        transaction_date: "2027-01-04 09:00:00",
+        account_number: "777000111",
+        amount_vnd: 5,
+      };
+      await call2(
+        "POST",
+        "/v1/bank-transactions/import",
+        "/v1/bank-transactions/import",
+        { items: [row] },
+        200,
+      );
+      await call2("POST", "/v1/bank-transactions/import", "/v1/bank-transactions/import", { items: [] }, 422);
       expect(problems).toEqual([]);
     } finally {
       await w.close();

@@ -5,6 +5,7 @@ import { sql } from "kysely";
 import type { ExceptionReason, Tx } from "./db.ts";
 import { markPaid } from "./invoicing.ts";
 import { postEntry } from "./ledger.ts";
+import { dayLocked } from "./reconciliation.ts";
 
 export type ExceptionStatus = "open" | "assigned" | "refunded_offline" | "ignored";
 export const EXCEPTION_STATUSES: readonly ExceptionStatus[] = [
@@ -24,7 +25,7 @@ export const EXCEPTION_REASONS: readonly ExceptionReason[] = [
 ];
 
 export class ExceptionError extends Error {
-  readonly code: "not_found" | "invalid_state" | "invalid_input";
+  readonly code: "not_found" | "invalid_state" | "invalid_input" | "period_locked";
   constructor(code: ExceptionError["code"]) {
     super(code);
     this.code = code;
@@ -86,6 +87,13 @@ async function openException(tx: Tx, id: string) {
     .executeTakeFirst();
   if (!e) throw new ExceptionError("not_found");
   if (e.status !== "open") throw new ExceptionError("invalid_state");
+  // Ngày đối soát của giao dịch đã khoá → không đổi số của ngày đó (S-008); xử lý bằng bút toán điều chỉnh ở ngày mở.
+  const day = await tx
+    .selectFrom("bank_transactions")
+    .select("recon_day")
+    .where("id", "=", e.bank_tx_id)
+    .executeTakeFirstOrThrow();
+  if (day.recon_day && (await dayLocked(tx, day.recon_day))) throw new ExceptionError("period_locked");
   return e;
 }
 
