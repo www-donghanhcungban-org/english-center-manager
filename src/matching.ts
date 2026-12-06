@@ -2,7 +2,7 @@
 // tiền thật — chỉ tự gạch khi ĐÚNG MỘT mã hợp lệ (ký tự kiểm đúng), phiếu có thật và còn chưa thu, số tiền bằng đúng số đồng;
 // mọi ca còn lại thành mục lệch cho kế toán. An toàn khi chạy lại và đồng thời: khoá dòng giao dịch (`FOR UPDATE`) rồi kiểm lại
 // `pending`; khoá dòng phiếu trước khi ghi có nên hai giao dịch khác nhau cho cùng một phiếu chỉ gạch được một (giao dịch sau
-// → `already_paid`); bút toán có tham chiếu `sepay:{id}` duy nhất nên không thể ghi có hai lần cho một giao dịch.
+// → `already_paid`); bút toán có tham chiếu = id bản ghi giao dịch (duy nhất) nên không thể ghi có hai lần cho một giao dịch.
 import { sql } from "kysely";
 import { type Db, type ExceptionReason, type Tx, withTenant } from "./db.ts";
 import { markPaid } from "./invoicing.ts";
@@ -118,8 +118,7 @@ export async function matchInTx(tx: Tx, bankTxId: string): Promise<MatchOutcome>
     .forUpdate()
     .executeTakeFirst();
   if (!invoice) return raise(tx, t.id, "unknown_code");
-  if (invoice.status === "paid") return raise(tx, t.id, "already_paid", invoice.id);
-  if (invoice.status === "void") return raise(tx, t.id, "invoice_void", invoice.id);
+  if (invoice.status !== "unpaid") return raise(tx, t.id, "already_paid", invoice.id); // paid hoặc void (hợp đồng §5)
   if (t.amount_vnd < invoice.amount_vnd) return raise(tx, t.id, "underpaid", invoice.id);
   if (t.amount_vnd > invoice.amount_vnd) return raise(tx, t.id, "overpaid", invoice.id);
 
@@ -128,7 +127,7 @@ export async function matchInTx(tx: Tx, bankTxId: string): Promise<MatchOutcome>
     kind: "credit",
     amountVnd: t.amount_vnd,
     source: "bank_tx",
-    sourceRef: `sepay:${t.provider_tx_id ?? t.id}`,
+    sourceRef: t.id, // hợp đồng §7.2: id bản ghi giao dịch ngân hàng — duy nhất, một giao dịch tối đa một credit
     invoiceId: invoice.id,
   });
   if (!(await markPaid(tx, invoice.id))) throw new Error("phiếu đã bị khoá nhưng không còn unpaid"); // không thể xảy ra: đang giữ khoá dòng

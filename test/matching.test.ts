@@ -188,7 +188,7 @@ describe("S-001 đúng mã, đúng tiền", () => {
         kind: "credit",
         amount_vnd: AMOUNT,
         source: "bank_tx",
-        source_ref: `sepay:${r.id}`,
+        source_ref: (await txRow(a, r.id)).id,
         invoice_id: w.invoice,
       },
     ]);
@@ -242,7 +242,7 @@ describe("S-002 giao dịch lệch: phiếu và sổ không đổi, webhook vẫ
     expect((await exceptions(a, (await txRow(a, r.id)).id))[0]?.invoice_id).toBe(w.invoice);
   });
 
-  it("phiếu đã thu rồi chuyển lần nữa → already_paid; phiếu đã hủy → invoice_void", async () => {
+  it("phiếu đã thu rồi chuyển lần nữa → already_paid; phiếu đã hủy → cũng already_paid (hợp đồng §5)", async () => {
     const w = await world();
     await webhook({ content: w.code });
     const again = await webhook({ content: w.code });
@@ -254,7 +254,7 @@ describe("S-002 giao dịch lệch: phiếu và sổ không đổi, webhook vẫ
     const v = await world();
     expect((await post(`/v1/invoices/${v.invoice}/void`, {})).status).toBe(200);
     const onVoid = await webhook({ content: v.code });
-    expect((await exceptions(a, (await txRow(a, onVoid.id)).id))[0]?.reason).toBe("invoice_void");
+    expect((await exceptions(a, (await txRow(a, onVoid.id)).id))[0]?.reason).toBe("already_paid");
     expect((await ledger(mgr, v.student)).json.balance_vnd).toBe(0);
   });
 

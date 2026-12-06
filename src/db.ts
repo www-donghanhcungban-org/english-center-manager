@@ -11,7 +11,6 @@ export type ExceptionReason =
   | "unknown_code"
   | "multiple_codes"
   | "already_paid"
-  | "invoice_void"
   | "possible_duplicate";
 export type Role = "manager" | "accountant" | "teacher" | "parent";
 

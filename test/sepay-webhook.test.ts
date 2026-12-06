@@ -231,6 +231,8 @@ describe("payload sai (chữ ký đúng)", () => {
     ["ngày thiếu giờ", { transactionDate: "2027-01-05" }],
     ["nội dung không phải chuỗi", { content: 123 }],
     ["nội dung có NUL", { content: "a\u0000b" }],
+    ["giây tràn", { transactionDate: "2027-01-05 10:30:99" }],
+    ["phút tràn", { transactionDate: "2027-01-05 10:61:00" }],
   ];
   it.each(bads)("%s → 400, lưu bản thô trạng thái invalid (một lần dù gửi lại)", async (_label, over) => {
     const p = payload({ content: `SAI-${_label}`, ...over });
@@ -248,6 +250,35 @@ describe("payload sai (chữ ký đúng)", () => {
     for (const raw of ["không phải json", "[1,2]", "null", ""])
       expect((await send(null, { raw })).status, raw).toBe(400);
     expect((await rows(a)).length).toBe(before);
+  });
+});
+
+describe("NUL trong số tài khoản và khớp bù", () => {
+  it("accountNumber có NUL → 400 (không phải 500), không ghi gì", async () => {
+    const before = (await rows(a)).length;
+    const r = await send(payload({ accountNumber: "0011223344\u0000" }));
+    expect(r.status).toBe(400);
+    expect((await rows(a)).length).toBe(before);
+  });
+
+  it("giao dịch kẹt pending được quét lại ở webhook kế tiếp của trung tâm", async () => {
+    const stuck = ++seq;
+    await withTenant(db, a.id, (tx) =>
+      tx
+        .insertInto("bank_transactions")
+        .values({
+          provider_tx_id: String(stuck),
+          direction: "in",
+          amount_vnd: 10,
+          content: "khong ma",
+          occurred_at: NOW,
+          raw_body: "{}",
+          body_sha256: "1".repeat(64),
+        })
+        .execute(),
+    );
+    expect((await send(payload())).status).toBe(200);
+    expect((await rows(a)).find((x) => x.provider_tx_id === String(stuck))?.match_status).toBe("exception");
   });
 });
 
@@ -295,6 +326,8 @@ describe("parseVnTime", () => {
     expect(parseVnTime("2027-02-29 00:00:00")).toBeNull();
     expect(parseVnTime("2027-01-05 24:00:00")).toBeNull();
     expect(parseVnTime("2027-01-05T10:00:00")).toBeNull();
+    expect(parseVnTime("2027-01-05 10:30:99")).toBeNull();
+    expect(parseVnTime("2027-01-05 10:60:00")).toBeNull();
     expect(parseVnTime(5)).toBeNull();
   });
 });
