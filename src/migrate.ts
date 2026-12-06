@@ -19,6 +19,7 @@ import * as m0014 from "./migrations/0014_attendance.ts";
 import * as m0015 from "./migrations/0015_bank_account_details.ts";
 import * as m0016 from "./migrations/0016_timesheet.ts";
 import * as m0017 from "./migrations/0017_payroll.ts";
+import * as m0018 from "./migrations/0018_payroll_hardening.ts";
 
 export const MIGRATIONS: Record<string, Migration> = {
   "0001_tenancy": m0001,
@@ -38,6 +39,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   "0015_bank_account_details": m0015,
   "0016_timesheet": m0016,
   "0017_payroll": m0017,
+  "0018_payroll_hardening": m0018,
 };
 
 function migrator(db: Kysely<unknown>): Migrator {

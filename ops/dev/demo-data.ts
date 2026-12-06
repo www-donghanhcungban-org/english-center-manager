@@ -197,8 +197,8 @@ export async function seedDemo(db: Db, opts: DemoOptions): Promise<DemoSummary> 
       students.push({ id, name, cls: i % 6 });
     }
 
-    // Điểm danh mọi buổi đã qua (≈ 85% có mặt, 8% vắng có phép, 7% vắng không phép); xác nhận công trừ ba buổi gần nhất của mỗi lớp
-    // (để màn Chấm công có hàng chờ). Mỗi năm buổi một buổi do giáo viên dạy thay.
+    // Điểm danh mọi buổi đã qua (≈ 85% có mặt, 8% vắng có phép, 7% vắng không phép); xác nhận công mọi buổi của tháng trước (để khoá lương được ngay); buổi của tháng này
+    // để chờ xác nhận (màn Chấm công có hàng chờ). Mỗi năm buổi một buổi do giáo viên dạy thay.
     for (const [ci, c] of classes.entries()) {
       const mine = students.filter((s) => s.cls === ci);
       const past = c.days.filter((d) => d <= today);
@@ -208,7 +208,7 @@ export async function seedDemo(db: Db, opts: DemoOptions): Promise<DemoSummary> 
           return { student_id: s.id, status: r < 0.85 ? "present" : r < 0.93 ? "excused_notice" : "absent" };
         });
         await call("POST", `/v1/classes/${c.id}/sessions/${d}/attendance`, { marks });
-        if (k < past.length - 3) {
+        if (d < `${today.slice(0, 7)}-01`) {
           const sub = k % 5 === 4 ? teachers[(ci + 6) % 8] : c.teacher;
           await call("POST", `/v1/classes/${c.id}/sessions/${d}/confirm`, { teacher_id: sub });
         }

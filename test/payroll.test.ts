@@ -1,6 +1,7 @@
 // Engine lương và khoá kỳ (T-019; F-007; D-018; hợp đồng §12): đơn giá theo ngày hiệu lực, phụ cấp/khấu trừ, khoá kỳ bất biến (tầng DB),
 // từ chối khoá khi thiếu đơn giá / lương âm / kỳ chưa hết, giáo viên chỉ xem phiếu của mình ở kỳ đã khoá.
 import { randomBytes } from "node:crypto";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Db, withTenant } from "../src/db.ts";
 import { computePay, isPayPeriod, PayrollMathError, periodRange } from "../src/payroll/engine.ts";
@@ -153,7 +154,7 @@ describe("API lương", () => {
   });
 
   describe("đơn giá", () => {
-    it("chỉ quản lý; kiểm đầu vào; trùng ngày hiệu lực 409; danh sách theo ngày hiệu lực", async () => {
+    it("chỉ quản lý; kiểm đầu vào; trùng ngày hiệu lực thì thay số tiền; danh sách theo ngày hiệu lực", async () => {
       const acct = await userWithToken("accountant");
       expect((await rate(t1.teacher, 200_000, "2027-01-01", acct.token)).status).toBe(403);
       expect((await rate(t1.teacher, 200_000, "2027-01-01", t1.token)).status).toBe(403);
@@ -178,7 +179,16 @@ describe("API lương", () => {
       }
       expect((await rate("00000000-0000-4000-8000-000000000000", 1, "2027-01-01")).status).toBe(404);
       expect((await rate(t1.teacher, 200_000, "2027-01-01")).status).toBe(201);
-      expect((await rate(t1.teacher, 999, "2027-01-01")).status).toBe(409);
+      // cùng ngày hiệu lực = sửa số tiền khai nhầm (200); khai lại đúng số cũ cũng 200 và không đổi gì
+      expect(await rate(t1.teacher, 999, "2027-01-01")).toMatchObject({
+        status: 200,
+        json: { rate_vnd: 999 },
+      });
+      expect((await get(`/v1/teachers/${t1.teacher}/rates`)).json.items).toEqual([
+        { effective_from: "2027-01-01", rate_vnd: 999 },
+      ]);
+      expect((await rate(t1.teacher, 200_000, "2027-01-01")).status).toBe(200);
+      expect((await rate(t1.teacher, 200_000, "2027-01-01")).status).toBe(200);
       expect((await rate(t1.teacher, 250_000, "2027-02-15")).status).toBe(201);
       expect((await get(`/v1/teachers/${t1.teacher}/rates`)).json.items).toEqual([
         { effective_from: "2027-01-01", rate_vnd: 200_000 },
@@ -298,6 +308,31 @@ describe("API lương", () => {
       expect((await post("/v1/payroll/2027-02/lock", {})).status).toBe(409); // Thầy Hùng có buổi chưa có đơn giá
       expect((await pay("2027-02")).json.status).toBe("draft"); // không để lại trạng thái nửa vời
       expect((await rate(t2.teacher, 180_000, "2027-01-01")).status).toBe(201);
+      // buổi đã điểm danh nhưng chưa xác nhận công: khoá bây giờ là trả thiếu rồi không sửa được → từ chối
+      const wait = String(
+        (
+          await post("/v1/classes", {
+            branch_id: branch,
+            name: "Lớp chờ xác nhận",
+            tuition_rule: { type: "monthly", amount_vnd: 1 },
+            sessions: ["2027-02-26"],
+            teacher_id: t1.teacher,
+            teacher_from: "2020-01-01",
+          })
+        ).json.id,
+      );
+      const ws = await post("/v1/students", {
+        full_name: "HV chờ",
+        birth_date: "2000-01-01",
+        branch_id: branch,
+      });
+      await post("/v1/enrollments", { student_id: ws.json.id, class_id: wait, start_date: "2020-01-01" });
+      await post(`/v1/classes/${wait}/sessions/2027-02-26/attendance`, {
+        marks: [{ student_id: ws.json.id, status: "present" }],
+      });
+      expect((await post("/v1/payroll/2027-02/lock", {})).status).toBe(409);
+      expect((await pay("2027-02")).json.status).toBe("draft");
+      expect((await post(`/v1/classes/${wait}/sessions/2027-02-26/confirm`, {})).status).toBe(200);
       const neg = await post("/v1/payroll/2027-02/adjustments", {
         teacher_id: t2.teacher,
         kind: "deduction",
@@ -394,7 +429,66 @@ describe("API lương", () => {
       expect(of(await pay("2027-03"), t1.teacher)).toMatchObject({ allowance_vnd: 30_000, net_vnd: 30_000 });
     });
 
-    it("bất biến ở tầng DB: không UPDATE/DELETE dòng đã khoá; trigger chặn ghi công vào kỳ đã khoá kể cả ngoài ứng dụng", async () => {
+    it("kỳ rỗng không khoá được", async () => {
+      expect((await post("/v1/payroll/2020-01/lock", {})).status).toBe(409);
+      expect((await pay("2020-01")).json.status).toBe("draft");
+    });
+
+    it("sau khoá: gỡ phụ cấp 409 period_locked; sửa đơn giá từ tháng đã khoá trở đi 409, đơn giá mới ở ngày sau vẫn khai được", async () => {
+      const adj = (of(await pay("2027-02"), t1.teacher)?.adjustments ?? [])[0];
+      expect(adj).toBeDefined();
+      const rm = await post(`/v1/payroll/2027-02/adjustments/${String(adj?.id)}/remove`, {});
+      expect(rm).toMatchObject({ status: 409, json: { error: "period_locked" } });
+      expect(await rate(t2.teacher, 1, "2027-01-01")).toMatchObject({
+        status: 409,
+        json: { error: "period_locked" },
+      });
+      expect(await rate(t2.teacher, 190_000, "2027-03-01")).toMatchObject({ status: 201 });
+    });
+
+    it("bất biến ở tầng DB kể cả vai chủ DB: UPDATE/DELETE/TRUNCATE bảng khoá, đổi công của kỳ khoá, sửa đơn giá", async () => {
+      await expect(db.updateTable("payroll_lines").set({ net_vnd: 1 }).execute()).rejects.toThrow(/chỉ thêm/);
+      await expect(db.deleteFrom("payroll_lines").execute()).rejects.toThrow(/chỉ thêm/);
+      await expect(db.deleteFrom("payroll_periods").execute()).rejects.toThrow(/chỉ thêm/);
+      await expect(sql`TRUNCATE payroll_lines`.execute(db)).rejects.toThrow(/chỉ thêm/);
+      await expect(sql`TRUNCATE payroll_periods CASCADE`.execute(db)).rejects.toThrow(/chỉ thêm/);
+      await expect(
+        db
+          .updateTable("teaching_records")
+          .set({ teacher_id: t2.teacher })
+          .where("session_date", "=", "2027-02-10")
+          .execute(),
+      ).rejects.toThrow(/đã khoá/);
+      await expect(
+        db
+          .updateTable("teaching_records")
+          .set({ session_date: "2027-03-10" })
+          .where("session_date", "=", "2027-02-10")
+          .execute(),
+      ).rejects.toThrow(/đã khoá/); // chuyển buổi ra khỏi kỳ khoá cũng bị chặn
+      await expect(
+        db
+          .updateTable("payroll_adjustments")
+          .set({ amount_vnd: 1 })
+          .where("period", "=", "2027-02")
+          .execute(),
+      ).rejects.toThrow(/đã khoá/);
+      await expect(
+        db
+          .updateTable("teacher_rates")
+          .set({ rate_vnd: 5 })
+          .where("teacher_id", "=", t2.teacher)
+          .where("effective_from", "=", "2027-01-01")
+          .execute(),
+      ).rejects.toThrow(/dùng trong kỳ/);
+    });
+
+    it("quyền ứng dụng: vai app_rw không UPDATE/DELETE bảng khoá, không sửa cột khác của đơn giá", async () => {
+      await expect(
+        withTenant(db, a.id, (tx) =>
+          tx.updateTable("teacher_rates").set({ effective_from: "2030-01-01" }).execute(),
+        ),
+      ).rejects.toThrow(/permission denied/);
       await expect(
         withTenant(db, a.id, (tx) => tx.updateTable("payroll_lines").set({ net_vnd: 1 }).execute()),
       ).rejects.toThrow(/permission denied/);
@@ -434,62 +528,82 @@ describe("API lương", () => {
   });
 
   describe("đồng thời", () => {
-    it("khoá kỳ chạy song song với xác nhận buổi: ảnh chụp luôn khớp dữ liệu công cuối cùng", async () => {
-      const months = ["2026-06", "2026-07", "2026-08", "2026-09"];
-      for (const m of months) {
-        const days = [`${m}-03`, `${m}-10`, `${m}-17`];
-        const cls = String(
-          (
-            await post("/v1/classes", {
-              branch_id: branch,
-              name: `Đồng thời ${m}`,
-              tuition_rule: { type: "monthly", amount_vnd: 1 },
-              sessions: days,
-              teacher_id: t1.teacher,
-              teacher_from: "2020-01-01",
-            })
-          ).json.id,
-        );
-        const s = await post("/v1/students", {
-          full_name: `HV ${m}`,
-          birth_date: "2000-01-01",
-          branch_id: branch,
+    // Mỗi vòng một tháng riêng. Lớp có 3 buổi đã điểm danh; đua giữa khoá kỳ với (a) thêm phụ cấp và (b) xác nhận buổi cuối.
+    async function month(m: string, confirmAll: boolean): Promise<{ cls: string; days: string[] }> {
+      const days = [`${m}-03`, `${m}-10`, `${m}-17`];
+      const cls = String(
+        (
+          await post("/v1/classes", {
+            branch_id: branch,
+            name: `Đồng thời ${m}`,
+            tuition_rule: { type: "monthly", amount_vnd: 1 },
+            sessions: days,
+            teacher_id: t1.teacher,
+            teacher_from: "2020-01-01",
+          })
+        ).json.id,
+      );
+      const s = await post("/v1/students", {
+        full_name: `HV ${m}`,
+        birth_date: "2000-01-01",
+        branch_id: branch,
+      });
+      await post("/v1/enrollments", { student_id: s.json.id, class_id: cls, start_date: "2020-01-01" });
+      for (const d of days) {
+        await post(`/v1/classes/${cls}/sessions/${d}/attendance`, {
+          marks: [{ student_id: s.json.id, status: "present" }],
         });
-        await post("/v1/enrollments", { student_id: s.json.id, class_id: cls, start_date: "2020-01-01" });
-        for (const d of days)
-          await post(`/v1/classes/${cls}/sessions/${d}/attendance`, {
-            marks: [{ student_id: s.json.id, status: "present" }],
-          });
-        await post(`/v1/classes/${cls}/sessions/${days[0]}/confirm`, {});
-        await rate(t1.teacher, 100_000, "2026-01-01").catch(() => undefined);
-        const [lock, c1, c2] = await Promise.all([
+      }
+      for (const d of confirmAll ? days : days.slice(0, 2))
+        await post(`/v1/classes/${cls}/sessions/${d}/confirm`, {});
+      return { cls, days };
+    }
+    const line = (m: string) =>
+      db
+        .selectFrom("payroll_lines")
+        .select(["sessions", "base_vnd", "allowance_vnd"])
+        .where("period", "=", m)
+        .where("teacher_id", "=", t1.teacher)
+        .executeTakeFirst();
+
+    it("khoá kỳ đua với thêm phụ cấp: phụ cấp được nhận (201) thì có trong ảnh chụp, bị từ chối (409) thì không", async () => {
+      expect((await rate(t1.teacher, 100_000, "2026-01-01")).status).toBeLessThan(300);
+      for (const m of ["2026-04", "2026-05", "2026-06", "2026-07"]) {
+        await month(m, true);
+        const [lock, adj] = await Promise.all([
           post(`/v1/payroll/${m}/lock`, {}),
-          post(`/v1/classes/${cls}/sessions/${days[1]}/confirm`, {}),
+          post(`/v1/payroll/${m}/adjustments`, {
+            teacher_id: t1.teacher,
+            kind: "allowance",
+            label: "đua",
+            amount_vnd: 10_000,
+          }),
+        ]);
+        expect(lock.status, m).toBe(200);
+        expect([201, 409], m).toContain(adj.status);
+        const l = await line(m);
+        expect(l?.sessions).toBe(3);
+        expect(l?.allowance_vnd, `${m} adj ${adj.status}`).toBe(adj.status === 201 ? 10_000 : 0);
+      }
+    });
+
+    it("khoá kỳ đua với xác nhận buổi cuối: khoá thành công thì ảnh chụp có đủ 3 buổi; còn chờ xác nhận thì khoá bị từ chối", async () => {
+      for (const m of ["2026-08", "2026-09", "2026-10", "2026-11"]) {
+        const { cls, days } = await month(m, false);
+        const [lock, conf] = await Promise.all([
+          post(`/v1/payroll/${m}/lock`, {}),
           post(`/v1/classes/${cls}/sessions/${days[2]}/confirm`, {}),
         ]);
-        expect([200, 409]).toContain(lock.status);
-        for (const c of [c1, c2]) expect([200, 409]).toContain(c.status);
-        const confirmed = await db
-          .selectFrom("teaching_records")
-          .select("session_date")
-          .where("class_id", "=", cls)
-          .execute();
-        const line = await db
-          .selectFrom("payroll_lines")
-          .select(["sessions", "base_vnd"])
-          .where("period", "=", m)
-          .where("teacher_id", "=", t1.teacher)
-          .executeTakeFirst();
+        expect(conf.status, m).toBe(200); // xác nhận luôn thành công: kỳ chỉ khoá được khi không còn buổi chờ
+        expect([200, 409], m).toContain(lock.status);
+        const l = await line(m);
         if (lock.status === 200) {
-          expect(line?.sessions, m).toBe(confirmed.length); // chụp ảnh thấy đúng những buổi đã xác nhận, không sót không thừa
-          expect(line?.base_vnd).toBe(100_000 * confirmed.length);
-        }
-        // buổi nào bị từ chối thì không được có bản ghi sau khoá
-        for (const [c, d] of [
-          [c1, days[1]],
-          [c2, days[2]],
-        ] as const) {
-          if (c.status === 409) expect(confirmed.some((r) => r.session_date === d)).toBe(false);
+          expect(l?.sessions, m).toBe(3);
+          expect(l?.base_vnd).toBe(300_000);
+        } else {
+          expect(l, m).toBeUndefined();
+          expect((await post(`/v1/payroll/${m}/lock`, {})).status).toBe(200); // thử lại sau khi đã xác nhận
+          expect((await line(m))?.sessions).toBe(3);
         }
       }
     });

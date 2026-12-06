@@ -5,6 +5,7 @@
 import { sql } from "kysely";
 import type { Principal } from "./../auth.ts";
 import type { Tx } from "./../db.ts";
+import { pendingSessions } from "../timesheet.ts";
 import { computePay, periodRange } from "./engine.ts";
 
 export class PayrollError extends Error {
@@ -117,10 +118,14 @@ export async function computeDraft(tx: Tx, period: string): Promise<PayrollItem[
       detail: s.sessions,
     };
   });
-  return items.sort(
+  return sortItems(items);
+}
+
+// Một thứ tự duy nhất cho bản nháp và bản khoá (không phụ thuộc collation của CSDL): tên theo tiếng Việt, rồi id.
+const sortItems = (items: PayrollItem[]): PayrollItem[] =>
+  items.sort(
     (a, b) => a.teacher_name.localeCompare(b.teacher_name, "vi") || a.teacher_id.localeCompare(b.teacher_id),
   );
-}
 
 async function snapshot(tx: Tx, period: string): Promise<PayrollItem[]> {
   const rows = await tx
@@ -136,24 +141,24 @@ async function snapshot(tx: Tx, period: string): Promise<PayrollItem[]> {
       "detail",
     ])
     .where("period", "=", period)
-    .orderBy("teacher_name")
-    .orderBy("teacher_id")
     .execute();
-  return rows.map((r) => {
-    const d = r.detail as { sessions: PaySession[]; adjustments: PayAdjustment[] };
-    return {
-      teacher_id: r.teacher_id,
-      teacher_name: r.teacher_name,
-      sessions: r.sessions,
-      unpriced_sessions: 0,
-      base_vnd: r.base_vnd,
-      allowance_vnd: r.allowance_vnd,
-      deduction_vnd: r.deduction_vnd,
-      net_vnd: r.net_vnd,
-      adjustments: d.adjustments,
-      detail: d.sessions,
-    };
-  });
+  return sortItems(
+    rows.map((r) => {
+      const d = r.detail as { sessions: PaySession[]; adjustments: PayAdjustment[] };
+      return {
+        teacher_id: r.teacher_id,
+        teacher_name: r.teacher_name,
+        sessions: r.sessions,
+        unpriced_sessions: 0,
+        base_vnd: r.base_vnd,
+        allowance_vnd: r.allowance_vnd,
+        deduction_vnd: r.deduction_vnd,
+        net_vnd: r.net_vnd,
+        adjustments: d.adjustments,
+        detail: d.sessions,
+      };
+    }),
+  );
 }
 
 // Quản lý: bản nháp hoặc bản đã khoá. Giáo viên: chỉ dòng của mình và chỉ khi kỳ đã khoá (kỳ nháp = 404).
@@ -186,7 +191,12 @@ export async function lockPeriod(
   if (already) return { status: "locked", locked_at: already }; // lũy đẳng
   if (period >= today.slice(0, 7)) throw new PayrollError("invalid_state"); // chỉ khoá tháng đã trôi qua hết
   const items = await computeDraft(tx, period);
-  if (items.some((i) => i.unpriced_sessions > 0 || i.net_vnd < 0)) throw new PayrollError("invalid_state");
+  if (items.length === 0 || items.some((i) => i.unpriced_sessions > 0 || i.net_vnd < 0)) {
+    throw new PayrollError("invalid_state"); // kỳ rỗng, buổi thiếu đơn giá hoặc lương âm
+  }
+  // Còn buổi đã điểm danh mà chưa xác nhận công: khoá bây giờ là trả thiếu giáo viên rồi không sửa được nữa (D-018: từ chối thay vì trả thiếu).
+  const { first, last } = periodRange(period);
+  if ((await pendingSessions(tx, first, last, today)).length > 0) throw new PayrollError("invalid_state");
   const head = await tx
     .insertInto("payroll_periods")
     .values({ period, locked_by: who.userId })
@@ -211,16 +221,18 @@ export async function lockPeriod(
   return { status: "locked", locked_at: head.locked_at.toISOString() };
 }
 
+// Khai đơn giá. Cùng `effective_from` đã có → thay SỐ TIỀN (sửa khai nhầm) khi chưa kỳ nào từ tháng đó trở đi bị khoá (trigger → 55000);
+// trả `true` khi tạo mới, `false` khi thay.
 export async function addRate(
   tx: Tx,
   who: Principal,
   teacherId: string,
   rateVnd: number,
   effectiveFrom: string,
-): Promise<void> {
+): Promise<boolean> {
   const t = await tx.selectFrom("teachers").select("id").where("id", "=", teacherId).executeTakeFirst();
   if (!t) throw new PayrollError("not_found");
-  await tx
+  const r = await tx
     .insertInto("teacher_rates")
     .values({
       teacher_id: teacherId,
@@ -228,7 +240,15 @@ export async function addRate(
       rate_vnd: rateVnd,
       created_by: who.userId,
     })
-    .execute();
+    .onConflict((oc) =>
+      oc
+        .columns(["teacher_id", "effective_from"])
+        .doUpdateSet({ rate_vnd: rateVnd })
+        .where("teacher_rates.rate_vnd", "<>", rateVnd),
+    )
+    .returning(sql<boolean>`(xmax = 0)`.as("created"))
+    .executeTakeFirst();
+  return r?.created ?? false; // không đổi gì (cùng số tiền) → 200
 }
 
 export async function listRates(

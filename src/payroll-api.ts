@@ -55,8 +55,8 @@ const postRate: AuthedHandler = async ({ db }, req, who, id) => {
   const from = body.effective_from;
   if (!isDay(from)) throw invalid();
   try {
-    await withTenant(db, who.tenantId, (tx) => addRate(tx, who, id, rate, from));
-    return [201, { effective_from: from, rate_vnd: rate }];
+    const created = await withTenant(db, who.tenantId, (tx) => addRate(tx, who, id, rate, from));
+    return [created ? 201 : 200, { effective_from: from, rate_vnd: rate }];
   } catch (err) {
     return mapErr(err);
   }
