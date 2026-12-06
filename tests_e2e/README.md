@@ -24,3 +24,9 @@ Workflow `.github/workflows/dev-preview.yml` gọi cùng lệnh trên pull reque
 Repo khung chạy `python3 tests_e2e/pack_ui.py` sau khi cài Playwright theo tệp khoá và khởi chạy Chromium bằng `prepare-chromium.sh`. Runner dựng starter trong thư mục tạm, kiểm [cặp tương phản](../src/notes-ui/contrast-pairs.txt) và mở UI ở 1280, 390, 320 CSS px. Chromium đi hết các bước bằng bàn phím. Bản kiểm lưu ảnh và kết quả axe của trang đăng nhập, đang tải, rỗng, lỗi và lưu thành công. Hai đối chứng cố ý gây tràn ngang ở 320 px và xóa nhãn trường email.
 
 Trên starter đã scaffold, `python3 tests_e2e/pack_preview.py --ui-matrix THU_MUC_MOI --axe TEP_AXE_DA_GHIM` chạy ma trận trên HTML/CSS/JS của starter với phản hồi API xác định. Lệnh `--output FILE` ở trên vẫn chạy trên bản dev đã triển khai thật và ghi biên nhận riêng.
+
+## Luồng thu học phí (T-016)
+`tests_e2e/pack_collection.py` kiểm trên trình duyệt thật, ở bản đang phục vụ: **A** phụ huynh chuyển khoản đúng mã + đúng số tiền → phiếu tự "Đã thu"; **B** chuyển khoản không có mã → mục lệch → kế toán gán tay vào phiếu; **phiên mới** đọc lại (phiếu đã thu, sổ công nợ = 0, mục lệch đã đóng); **axe** (WCAG 2.2 AA) ở màn hoá đơn, công nợ, giao dịch lệch (mở bảng xử lý), đối soát × 1280 và 390 px. Webhook được ký bằng bí mật của chính bản dev (không chạm SePay/ngân hàng thật); dữ liệu mỗi lần chạy có hậu tố riêng nên chạy lại được.
+- `bash tests_e2e/preview.sh` chạy cả luồng danh mục lẫn luồng thu học phí trên bản dev Docker (cần Docker daemon); các bước ghi vào `checks` của biên nhận.
+- Chạy riêng với server cục bộ (đã khai số tài khoản `0011223344` cho trung tâm và biết bí mật webhook): `python3 tests_e2e/pack_collection.py --origin http://127.0.0.1:3000 --email … --password … --secret … --account 0011223344` (đặt `XT_E2E_CHROMIUM` nếu dùng Chromium cài sẵn).
+- axe 4.14.0 chép nguyên văn ở `tests_e2e/vendor/axe/` (nguồn, checksum: tệp `SOURCE`).

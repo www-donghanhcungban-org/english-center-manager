@@ -164,7 +164,12 @@ function table(headers, rows, emptyText) {
   const body = rows.map((r) =>
     el("tr", {}, ...r.map((c) => (c instanceof Node ? el("td", {}, c) : el("td", { text: String(c) })))),
   );
-  return el("div", { class: "table-wrap" }, el("table", {}, el("thead", {}, head), el("tbody", {}, ...body)));
+  // Bảng rộng hơn màn hình cuộn ngang: vùng cuộn phải focus được bằng bàn phím (axe: scrollable-region-focusable).
+  return el(
+    "div",
+    { class: "table-wrap", tabindex: "0", role: "region", "aria-label": "Bảng dữ liệu, cuộn ngang được" },
+    el("table", {}, el("thead", {}, head), el("tbody", {}, ...body)),
+  );
 }
 
 function field(id, label, attrs = {}) {

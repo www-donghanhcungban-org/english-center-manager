@@ -1,4 +1,5 @@
-"""Kiểm luồng danh mục (đăng nhập, tạo cơ sở, đọc lại ở phiên mới) trên bản dev của dự án sinh từ gói web-api-ts.
+"""Kiểm luồng danh mục (đăng nhập, tạo cơ sở, đọc lại ở phiên mới) và luồng thu học phí (A: thu tự động, B: lệch → gán tay,
+axe ở màn kế toán; xem pack_collection.py) trên bản dev của dự án sinh từ gói web-api-ts.
 
 Chạy từ gốc dự án sau `xt.py deploy run --env dev`. File bằng chứng chỉ ghi sau khi trình duyệt
 thấy dữ liệu đã lưu trong hai phiên tách biệt và bản đang phục vụ khớp artifact đã kiểm.
@@ -18,6 +19,8 @@ import time
 from uuid import uuid4
 
 from playwright.sync_api import Browser, BrowserContext, Error, Page, Route, expect, sync_playwright
+
+from pack_collection import AXE_FILE, collection_flows
 
 
 PREVIEW_ORIGIN = "http://127.0.0.1:4317"
@@ -121,14 +124,28 @@ def browser_flow(expected_digest: str, account: dict[str, str]) -> str:
     return observed
 
 
+def collection_check(account: dict, sepay: dict) -> list[str]:
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.environ.get("XT_E2E_CHROMIUM") or None)
+        try:
+            return collection_flows(
+                browser, PREVIEW_ORIGIN, preview_context, account, sepay["secret"], sepay["account"],
+                AXE_FILE.read_text(encoding="utf-8"),
+            )
+        finally:
+            browser.close()
+
+
 def preview_receipt(output: Path) -> None:
     start = time.monotonic()
     current, artifact = confirmed_candidate()
     result = subprocess.run(
         ["node", "scripts/dev-preview.mjs", "credentials"], capture_output=True, text=True, check=True, timeout=10
     )
-    account = json.loads(result.stdout)["owner"]
+    access = json.loads(result.stdout)
+    account = access["owner"]
     observed = browser_flow(current["subject"]["digest"], account)
+    collection = collection_check(account, access["sepay"])
     require(current["served_digest"] == observed, "Digest HTTP không khớp receipt")
     run_url = os.environ.get("GITHUB_RUN_ID")
     if run_url:
@@ -139,7 +156,7 @@ def preview_receipt(output: Path) -> None:
         "subject": current["subject"],
         "served_digest": observed,
         "artifact_sha256": artifact,
-        "checks": ["login", "create-branch", "reload-branch"],
+        "checks": ["login", "create-branch", "reload-branch", *collection],
         "elapsed_seconds": round(time.monotonic() - start, 3),
         "run_url": run_url,
     }
@@ -149,7 +166,7 @@ def preview_receipt(output: Path) -> None:
         draft.write("\n")
         draft.close()
         os.link(draft.name, output)
-    print(f"Đã xác nhận luồng danh mục ở bản {observed}.")
+    print(f"Đã xác nhận luồng danh mục và luồng thu học phí ở bản {observed}.")
 
 
 def ui_matrix(axe: Path, output: Path) -> int:
