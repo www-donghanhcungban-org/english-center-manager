@@ -12,6 +12,7 @@ export type ExceptionReason =
   | "multiple_codes"
   | "already_paid"
   | "possible_duplicate";
+export type AttendanceStatus = "present" | "excused_notice" | "absent";
 export type Role = "manager" | "accountant" | "teacher" | "parent";
 
 export interface Database {
@@ -186,6 +187,15 @@ export interface Database {
     created_at: Generated<Date>;
   };
   class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };
+  attendance: {
+    tenant_id: Generated<string>;
+    class_id: string;
+    session_date: string;
+    student_id: string;
+    status: AttendanceStatus;
+    marked_by: string;
+    marked_at: Generated<Date>;
+  };
   students: {
     id: Generated<string>;
     tenant_id: Generated<string>;

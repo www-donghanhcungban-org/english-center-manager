@@ -100,3 +100,10 @@
 - Chọn: Cho khoá (hợp đồng §8.6: sau khoá, xử lý lệch của ngày đó trả 409 period_locked; UI cảnh báo và đòi xác nhận)
 - Lý do (tiêu chí chất lượng cuối): (1) Đúng theo hợp đồng và S-008 (tổng có cả lệch còn mở; ngày khoá không đổi số); hợp đồng đã khoá nên bộ nghiệm thu độc lập sẽ kiểm đúng hành vi này. Rủi ro kẹt lệch cũ giảm bằng cảnh báo + xác nhận ở UI. Cần bút toán điều chỉnh (backlog lát sau) để xử lý nốt lệch của ngày đã khoá — trình chủ trung tâm ở stage submit.
 - Đường lùi: Đổi sang phương án 3: bỏ kiểm period_locked trong openException, ghi nhận ngày điều chỉnh vào bút toán
+
+### D-015 · 2026-12-06T18:29:54+00:00 · Điểm danh: mấy trạng thái, ai được sửa, có cho điểm danh buổi tương lai không?
+
+- Phương án: (1) 3 trạng thái trùng engine học phí (present/excused_notice/absent); quản lý + giáo viên đang dạy vào ngày của buổi; cấm buổi tương lai; sửa lại được (ghi người/giờ) · (2) Thêm trạng thái 'vắng có phép báo muộn'; cho điểm danh trước; khoá sau 24 giờ
+- Chọn: 3 trạng thái trùng engine học phí (present/excused_notice/absent); quản lý + giáo viên đang dạy vào ngày của buổi; cấm buổi tương lai; sửa lại được (ghi người/giờ)
+- Lý do (tiêu chí chất lượng cuối): (1) đúng và an toàn: ba trạng thái đã có trong engine học phí nên không lệch tiền; 'báo muộn' tính phí như vắng không phép nên là hai trạng thái trùng hệ quả; cấm tương lai chặn ghi công khống · (3) đơn giản, test được · khoá điểm danh theo ngày sẽ thuộc T-018 khi quản lý xác nhận chấm công
+- Đường lùi: Thêm giá trị vào CHECK bằng migration mới + enum trong engine; cho phép tương lai bằng bỏ điều kiện editable

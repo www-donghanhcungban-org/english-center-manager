@@ -306,6 +306,77 @@ describe("contract khi chạy", () => {
     await check("/v1/receivables", "get", "/v1/receivables", undefined, 200);
     await check("/v1/invoices/{id}/void", "post", `/v1/invoices/${first.id}/void`, undefined, 200);
     await check("/v1/invoices/{id}/void", "post", "/v1/invoices/khong-co/void", undefined, 404);
+    // điểm danh (T-017): một học viên đã học từ 2020 và hai buổi — một đã qua, một ở tương lai xa
+    const att = await check(
+      "/v1/students",
+      "post",
+      "/v1/students",
+      { full_name: "D", birth_date: "2000-01-01", branch_id: br.id },
+      201,
+    );
+    await call(
+      base,
+      "POST",
+      "/v1/enrollments",
+      { student_id: att.id, class_id: cls.id, start_date: "2020-01-01" },
+      token,
+    );
+    const cp = `/v1/classes/${String(cls.id)}`;
+    await check(
+      "/v1/classes/{id}/sessions",
+      "post",
+      `${cp}/sessions`,
+      { dates: ["2026-01-05", "2099-01-05"] },
+      200,
+    );
+    await check("/v1/classes/{id}/sessions", "post", `${cp}/sessions`, { dates: [] }, 422);
+    await check(
+      "/v1/classes/{id}/sessions",
+      "post",
+      "/v1/classes/khong-co/sessions",
+      { dates: ["2026-01-05"] },
+      404,
+    );
+    await check("/v1/sessions", "get", "/v1/sessions?from=2026-01-01&to=2026-01-31", undefined, 200);
+    await check("/v1/sessions", "get", "/v1/sessions?from=hom-nay", undefined, 422);
+    const detail = await check(
+      "/v1/classes/{id}/sessions/{day}",
+      "get",
+      `${cp}/sessions/2026-01-05`,
+      undefined,
+      200,
+    );
+    expect((detail.roster as unknown[]).length).toBe(1);
+    await check("/v1/classes/{id}/sessions/{day}", "get", `${cp}/sessions/2026-01-06`, undefined, 404);
+    const marks = { marks: [{ student_id: att.id, status: "present" }] };
+    await check(
+      "/v1/classes/{id}/sessions/{day}/attendance",
+      "post",
+      `${cp}/sessions/2026-01-05/attendance`,
+      marks,
+      200,
+    );
+    await check(
+      "/v1/classes/{id}/sessions/{day}/attendance",
+      "post",
+      `${cp}/sessions/2026-01-05/attendance`,
+      { marks: [] },
+      422,
+    );
+    await check(
+      "/v1/classes/{id}/sessions/{day}/attendance",
+      "post",
+      `${cp}/sessions/2099-01-05/attendance`,
+      marks,
+      409,
+    );
+    await check(
+      "/v1/classes/{id}/sessions/{day}/attendance",
+      "post",
+      `${cp}/sessions/2026-01-06/attendance`,
+      marks,
+      404,
+    );
     expect(problems).toEqual([]);
   });
 
