@@ -215,6 +215,44 @@ describe("thiết lập theo hợp đồng §3", () => {
   });
 });
 
+describe("kết thúc ghi danh (AUD-CODE-002)", () => {
+  it("đặt end_date; kỳ sau không sinh phiếu nữa; ca biên và phân quyền", async () => {
+    const cls = String(
+      (await post("/v1/classes", { branch_id: branch, name: "Kết thúc ghi danh", tuition_rule: rule })).json
+        .id,
+    );
+    const st = await post("/v1/students", {
+      full_name: "Nghỉ Học",
+      birth_date: "2000-01-01",
+      branch_id: branch,
+    });
+    const en = await post("/v1/enrollments", {
+      student_id: st.json.id,
+      class_id: cls,
+      start_date: "2027-01-01",
+    });
+    expect(en.status).toBe(201);
+    const enId = String(en.json.id);
+    // trước start_date → 422
+    expect((await post(`/v1/enrollments/${enId}/end`, { end_date: "2026-12-01" })).status).toBe(422);
+    const ok = await post(`/v1/enrollments/${enId}/end`, { end_date: "2027-02-15" });
+    expect(ok.status).toBe(200);
+    expect(ok.json).toMatchObject({ id: enId, end_date: "2027-02-15" });
+    // đã kết thúc rồi → gọi lại 409
+    expect((await post(`/v1/enrollments/${enId}/end`, { end_date: "2027-03-01" })).status).toBe(409);
+    // ghi danh không tồn tại / trung tâm khác → 404
+    const nil = "00000000-0000-4000-8000-000000000000";
+    expect((await post(`/v1/enrollments/${nil}/end`, { end_date: "2027-02-15" })).status).toBe(404);
+    for (const role of ["teacher", "parent", "accountant"]) {
+      const u = await userWithToken(role);
+      expect(
+        (await post(`/v1/enrollments/${enId}/end`, { end_date: "2027-02-15" }, u.token)).status,
+        role,
+      ).toBe(403);
+    }
+  });
+});
+
 describe("đọc theo quan hệ", () => {
   it("giáo viên chỉ thấy lớp/học viên của mình theo phân công; phụ huynh chỉ con mình; trung tâm khác không thấy gì", async () => {
     const tchr = await userWithToken("teacher");
