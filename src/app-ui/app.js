@@ -893,19 +893,72 @@ const VIEWS = {
   },
 
   async ledger(view) {
-    const kids = (await api("/v1/students")).items;
-    if (kids.length === 0) {
+    const pay = await api("/v1/parent/payments");
+    if (pay.children.length === 0) {
       view.append(el("p", { class: "muted", text: "Chưa có con được liên kết với tài khoản này." }));
       return;
     }
-    for (const k of kids) {
-      const l = await api(`/v1/students/${k.id}/ledger`);
+    const qrSvg = (qr, label) => {
+      const ns = "http://www.w3.org/2000/svg";
+      const quiet = 4;
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", `${-quiet} ${-quiet} ${qr.size + 2 * quiet} ${qr.size + 2 * quiet}`);
+      svg.setAttribute("class", "qr");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", label);
+      const back = document.createElementNS(ns, "rect");
+      for (const [k, v] of Object.entries({
+        x: -quiet,
+        y: -quiet,
+        width: qr.size + 2 * quiet,
+        height: qr.size + 2 * quiet,
+        fill: "#fff",
+      }))
+        back.setAttribute(k, String(v));
+      const dark = document.createElementNS(ns, "path");
+      dark.setAttribute("d", qr.path);
+      dark.setAttribute("fill", "#000");
+      svg.append(back, dark);
+      return svg;
+    };
+    const transfer = (inv) => {
+      const label = `Mã QR chuyển khoản ${money(inv.outstanding_vnd)}, nội dung ${inv.payment_code}`;
+      const lines = [
+        el("p", { text: `Học phí kỳ ${inv.period}: ${money(inv.amount_vnd)}` }),
+        ...(inv.outstanding_vnd < inv.amount_vnd
+          ? [
+              el("p", {
+                text: `Còn phải đóng: ${money(inv.outstanding_vnd)} (đã ghi nhận ${money(inv.amount_vnd - inv.outstanding_vnd)})`,
+              }),
+            ]
+          : []),
+        el("p", {
+          class: "muted",
+          text: pay.bank
+            ? `Chuyển khoản tới ${pay.bank.gateway ? `${pay.bank.gateway} · ` : ""}số tài khoản ${pay.bank.account_number}`
+            : "Trung tâm chưa khai tài khoản nhận tiền. Hãy liên hệ trung tâm.",
+        }),
+        el(
+          "p",
+          {},
+          "Nội dung chuyển khoản (ghi đúng để được gạch nợ tự động): ",
+          el("strong", { class: "code", text: inv.payment_code }),
+        ),
+      ];
+      return el("div", { class: "invoice-pay" }, ...lines, inv.qr ? qrSvg(inv.qr, label) : el("span"));
+    };
+    for (const k of pay.children) {
+      const l = await api(`/v1/students/${k.student_id}/ledger`);
       view.append(
         el(
           "div",
           { class: "card" },
           el("h2", { text: k.full_name }),
           el("p", { text: `Còn nợ: ${money(l.balance_vnd)}` }),
+          ...(k.invoices.length
+            ? [el("h3", { text: "Cần đóng" }), ...k.invoices.map(transfer)]
+            : [el("p", { class: "muted", text: "Không có khoản nào cần đóng." })]),
+          el("h3", { text: "Sổ phát sinh" }),
           table(
             ["Loại", "Số tiền"],
             l.entries.map((x) => [KIND_LABEL[x.kind] ?? x.kind, money(x.amount_vnd)]),

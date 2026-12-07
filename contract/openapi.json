@@ -1771,6 +1771,131 @@
           }
         }
       }
+    },
+    "/v1/bank-accounts": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/parent/payments": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParentPayments"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2735,6 +2860,118 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AttendanceMark"
+            }
+          }
+        }
+      },
+      "BankAccountInput": {
+        "type": "object",
+        "required": ["account_number"],
+        "properties": {
+          "account_number": {
+            "type": "string"
+          },
+          "gateway": {
+            "type": "string"
+          },
+          "bank_bin": {
+            "type": "string"
+          }
+        }
+      },
+      "BankAccount": {
+        "type": "object",
+        "required": ["id", "account_number", "gateway", "bank_bin"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "account_number": {
+            "type": "string"
+          },
+          "gateway": {},
+          "bank_bin": {}
+        }
+      },
+      "BankAccountList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankAccount"
+            }
+          }
+        }
+      },
+      "Qr": {
+        "type": "object",
+        "required": ["payload", "size", "path"],
+        "properties": {
+          "payload": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "ParentInvoice": {
+        "type": "object",
+        "required": ["id", "period", "amount_vnd", "outstanding_vnd", "payment_code", "qr"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string"
+          },
+          "amount_vnd": {
+            "type": "integer"
+          },
+          "payment_code": {
+            "type": "string"
+          },
+          "qr": {},
+          "outstanding_vnd": {
+            "type": "integer"
+          }
+        }
+      },
+      "ParentChild": {
+        "type": "object",
+        "required": ["student_id", "full_name", "balance_vnd", "invoices"],
+        "properties": {
+          "student_id": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "balance_vnd": {
+            "type": "integer"
+          },
+          "invoices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParentInvoice"
+            }
+          }
+        }
+      },
+      "ParentPayments": {
+        "type": "object",
+        "required": ["bank", "children"],
+        "properties": {
+          "bank": {},
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParentChild"
             }
           }
         }

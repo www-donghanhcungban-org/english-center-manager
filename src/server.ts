@@ -6,12 +6,14 @@ import { serveAppUi } from "./app-ui.ts";
 import { attendanceRoute } from "./attendance-api.ts";
 import { createUser, login, ROLES } from "./auth.ts";
 import { Forbidden, requireRole } from "./authz.ts";
+import { bankAccountsRoute } from "./bank-accounts-api.ts";
 import { billingRoute } from "./billing-api.ts";
 import { catalogRoute } from "./catalog-api.ts";
 import { createDb, type Db, withTenant } from "./db.ts";
 import { exceptionsRoute } from "./exceptions-api.ts";
 import { HttpError, principal, readJson } from "./http.ts";
 import { serveNotesUi } from "./notes-ui.ts";
+import { parentRoute } from "./parent-api.ts";
 import { reconciliationRoute } from "./reconciliation-api.ts";
 import { handleSepayWebhook, secretFromEnv } from "./sepay/webhook.ts";
 import { EMAIL_RE } from "./tenants.ts";
@@ -225,7 +227,9 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
         billingRoute(req.method ?? "", path) ??
         exceptionsRoute(req.method ?? "", path) ??
         reconciliationRoute(req.method ?? "", path) ??
-        attendanceRoute(req.method ?? "", path);
+        attendanceRoute(req.method ?? "", path) ??
+        bankAccountsRoute(req.method ?? "", path) ??
+        parentRoute(req.method ?? "", path);
       if (catalog) {
         const who = await principal(db, req);
         const [status, body] = await catalog[0]({ db, today }, req, who, catalog[1]);

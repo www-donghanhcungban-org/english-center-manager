@@ -107,3 +107,10 @@
 - Chọn: 3 trạng thái trùng engine học phí (present/excused_notice/absent); quản lý + giáo viên đang dạy vào ngày của buổi; cấm buổi tương lai; sửa lại được (ghi người/giờ)
 - Lý do (tiêu chí chất lượng cuối): (1) đúng và an toàn: ba trạng thái đã có trong engine học phí nên không lệch tiền; 'báo muộn' tính phí như vắng không phép nên là hai trạng thái trùng hệ quả; cấm tương lai chặn ghi công khống · (3) đơn giản, test được · khoá điểm danh theo ngày sẽ thuộc T-018 khi quản lý xác nhận chấm công
 - Đường lùi: Thêm giá trị vào CHECK bằng migration mới + enum trong engine; cho phép tương lai bằng bỏ điều kiện editable
+
+### D-016 · 2026-12-06T18:38:48+00:00 · Cổng phụ huynh: dựng mã VietQR thế nào?
+
+- Phương án: (1) Tự dựng chuỗi VietQR (NAPAS) và vẽ QR tại máy chủ bằng bộ mã hoá nhỏ trong repo (không phụ thuộc ngoài); máy khách chỉ vẽ SVG · (2) Nhúng ảnh từ dịch vụ QR bên ngoài (vietqr.app/qr.sepay.vn) bằng URL có số tiền và nội dung · (3) Thêm thư viện qrcode-generator
+- Chọn: Tự dựng chuỗi VietQR (NAPAS) và vẽ QR tại máy chủ bằng bộ mã hoá nhỏ trong repo (không phụ thuộc ngoài); máy khách chỉ vẽ SVG
+- Lý do (tiêu chí chất lượng cuối): (1) an toàn: số tiền và mã thanh toán không gửi cho bên thứ ba, không phụ thuộc dịch vụ ngoài có thể đổi/ngừng (tài liệu SePay đã đổi dạng URL), CSP default-src 'none' giữ nguyên; thêm phụ thuộc bị bộ phân loại từ chối nên không dùng (3) bộ mã hoá ~280 dòng, kiểm bằng giải mã độc lập OpenCV trên phiên bản 1–10 và ảnh chụp trình duyệt, vector vàng làm test hồi quy
+- Đường lùi: Thay src/qr.ts bằng thư viện đã được duyệt; giữ nguyên src/vietqr.ts và hợp đồng GET /v1/parent/payments

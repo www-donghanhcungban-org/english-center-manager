@@ -247,6 +247,24 @@ th {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+.invoice-pay {
+  margin: 0 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-decorative);
+  border-radius: 0.5rem;
+}
+.code {
+  font-family: ui-monospace, monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.05em;
+}
+.qr {
+  display: block;
+  width: min(15rem, 100%);
+  height: auto;
+  margin-top: 0.5rem;
+  border: 1px solid var(--border-decorative);
+}
 /* Cuối tệp để thắng mọi `display` đặt bằng lớp có cùng độ ưu tiên (không cần !important). */
 [hidden] {
   display: none;

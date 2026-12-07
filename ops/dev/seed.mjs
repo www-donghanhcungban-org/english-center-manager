@@ -38,7 +38,10 @@ try {
     }
   });
   // Tài khoản ngân hàng giả lập của trung tâm owner để thử webhook (scripts/sepay-sim.ts, tests_e2e/pack_collection.py).
-  await registerBankAccount(db, users[0][1], "0011223344");
+  await registerBankAccount(db, users[0][1], "0011223344", {
+    bankBin: "970436",
+    gateway: "Vietcombank (giả lập)",
+  });
 } finally {
   await db.destroy();
 }

@@ -20,7 +20,7 @@
 |---|---|---|---|
 | POST | `/v1/users` | `{"email","password","role"}` role ∈ `accountant`,`manager`,`teacher`,`parent` | 201 `{"id"}` |
 | POST | `/v1/branches` | `{"name"}` | 201 `{"id"}` |
-| POST | `/v1/bank-accounts` | `{"account_number","gateway"}` — tài khoản nhận tiền của trung tâm; webhook dùng để biết giao dịch thuộc trung tâm nào | 201 `{"id"}` |
+| POST | `/v1/bank-accounts` | `{"account_number","gateway"?,"bank_bin"?}` — tài khoản nhận tiền của trung tâm; webhook dùng để biết giao dịch thuộc trung tâm nào; `bank_bin` = mã BIN 6 số của ngân hàng (để dựng QR, §10); số đã được dùng (ở bất kỳ trung tâm nào) → 409 `conflict` | 201 `{"id"}` |
 | POST | `/v1/classes` | `{"branch_id","name","tuition_rule","sessions":["YYYY-MM-DD",…],"teacher_id"?}` — `sessions` là danh sách ngày buổi học đã lên lịch | 201 `{"id"}` |
 | POST | `/v1/students` | `{"full_name","birth_date":"YYYY-MM-DD","branch_id"}` (bài thử dùng học viên ≥ 16 tuổi tại ngày thử, trừ khi scenario nói khác) | 201 `{"id"}` |
 | POST | `/v1/students/{id}/guardians` | `{"user_id"}` — liên kết tài khoản `parent` với học viên | 201 |
@@ -109,3 +109,14 @@ Buổi học = một dòng `(lớp, ngày)` trong lịch của lớp (§3 `sessi
 - Trạng thái: `present` có mặt · `excused_notice` vắng có phép, báo trước ≥ 24 giờ (không tính phí theo buổi) · `absent` vắng không phép (vẫn tính phí). Trùng `attendance` của engine học phí (§3, SPEC-thu-hoc-phi).
 - Ghi: toàn bộ hoặc không gì cả. Học viên ngoài `roster`, trùng `student_id` trong một lô, `status` lạ, lô rỗng/quá dài → 422 `invalid_input`, không ghi dòng nào. Buổi ở tương lai (`day` > hôm nay giờ VN) → 409 `invalid_state` (`editable:false`). Gửi lại đúng trạng thái đang có không đổi gì (giữ người và giờ ghi); đổi trạng thái thì cập nhật người/giờ ghi.
 - `day` không phải ngày hợp lệ, lớp lạ, lớp ngoài phạm vi, lớp không có buổi ngày đó → 404 (không lộ tồn tại). Khoảng `from`/`to` sai, `from` > `to`, hoặc dài hơn 62 ngày → 422.
+
+## 10. Cổng phụ huynh và tài khoản nhận tiền (F-011, T-020; hợp đồng v3 — thêm)
+| Method | Path | Mô tả | Thành công |
+|---|---|---|---|
+| GET | `/v1/bank-accounts` | `manager`/`accountant` xem tài khoản nhận tiền của trung tâm mình | 200 `{"items":[{"id","account_number","gateway":string\|null,"bank_bin":string\|null}]}` |
+| GET | `/v1/parent/payments` | chỉ `parent` (vai khác → 403): các khoản còn phải đóng của **con mình** | 200 `{"bank":{"account_number","gateway","bank_bin"}\|null,"children":[{"student_id","full_name","balance_vnd","invoices":[{"id","period","amount_vnd","outstanding_vnd","payment_code","qr":{"payload","size","path"}\|null}]}]}` |
+
+- `invoices` chỉ gồm phiếu `unpaid` (phiếu `paid`/`void` không hiện), sắp theo kỳ; `children` sắp theo tên. Con của phụ huynh khác, của trung tâm khác không bao giờ xuất hiện.
+- `bank` = tài khoản nhận tiền cũ nhất của trung tâm (`null` nếu chưa khai). Nội dung chuyển khoản = `payment_code` của phiếu — bộ khớp ở §5 dựa vào đúng mã này.
+- `outstanding_vnd` = `amount_vnd` − tổng ghi có đã vào phiếu (khác `amount_vnd` khi kế toán đã gán tay một phần; phiếu vẫn `unpaid`). **Bộ khớp tự động cũng so với số còn phải thu này**: chuyển đúng phần còn lại → tự gạch, chuyển lại số gốc → `overpaid` vào danh sách lệch.
+- `qr` = mã VietQR (chuẩn NAPAS 247) có sẵn số tiền `outstanding_vnd` và nội dung `payment_code`, dựng tại máy chủ: `payload` là chuỗi nội dung QR (kết thúc bằng CRC-16/CCITT-FALSE), `size` số module mỗi cạnh, `path` là SVG path với đơn vị = một module (máy khách tự vẽ, thêm viền trống 4 module). `qr = null` khi tài khoản chưa khai `bank_bin` hoặc số tài khoản không dựng được QR (khi đó giao diện chỉ hiện hướng dẫn bằng chữ: số tài khoản, số tiền, nội dung).

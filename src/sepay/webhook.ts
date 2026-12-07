@@ -111,10 +111,20 @@ export function parsePayload(obj: Record<string, unknown>): ParsedTx | null {
 }
 
 // Gắn số tài khoản với trung tâm (tra bằng `db` thường như `users`: bảng không có RLS, app_rw không có quyền).
-export async function registerBankAccount(db: Db, tenantId: string, accountNumber: string): Promise<void> {
+export async function registerBankAccount(
+  db: Db,
+  tenantId: string,
+  accountNumber: string,
+  details: { bankBin?: string; gateway?: string } = {},
+): Promise<void> {
   await db
     .insertInto("bank_accounts")
-    .values({ tenant_id: tenantId, account_number: accountNumber })
+    .values({
+      tenant_id: tenantId,
+      account_number: accountNumber,
+      bank_bin: details.bankBin ?? null,
+      gateway: details.gateway ?? null,
+    })
     .onConflict((oc) => oc.columns(["provider", "account_number"]).doNothing())
     .execute();
   const row = await db
