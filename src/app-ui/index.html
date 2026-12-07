@@ -9,18 +9,28 @@
     <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <header class="masthead">
-      <div class="brand">Quản lý trung tâm</div>
-      <div class="who" id="who" hidden>
-        <span id="role-label"></span>
-        <button id="logout" type="button" class="quiet">Đăng xuất</button>
-      </div>
-    </header>
-    <main>
-      <noscript>Hãy bật JavaScript để sử dụng ứng dụng.</noscript>
-      <section id="login-panel" aria-labelledby="login-title">
+    <noscript>Hãy bật JavaScript để sử dụng ứng dụng.</noscript>
+    <main id="login-panel" class="login-shell" aria-labelledby="login-title">
+      <section class="login-hero" aria-label="Giới thiệu">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
+            <path d="M3 9.5 12 5l9 4.5-9 4.5-9-4.5Z" />
+            <path d="M7 12v4.2c0 1.1 2.2 2.3 5 2.3s5-1.2 5-2.3V12" />
+            <path d="M21 9.5V15" />
+          </svg>
+          <span>Quản lý trung tâm</span>
+        </div>
+        <h2 class="hero-title">Học phí, công nợ và điểm danh — gọn trong một nơi.</h2>
+        <ul class="hero-points">
+          <li>Phiếu học phí tự sinh theo kỳ, mã chuyển khoản riêng cho từng học viên.</li>
+          <li>Tiền về tài khoản được gạch nợ tự động, giao dịch lệch hiện ra để xử lý.</li>
+          <li>Điểm danh và chấm công ngay trên điện thoại, lương giáo viên tính từ dữ liệu thật.</li>
+        </ul>
+      </section>
+      <section class="login-form-wrap">
         <div class="card narrow">
           <h1 id="login-title">Đăng nhập</h1>
+          <p class="muted login-sub">Dùng tài khoản do trung tâm cấp.</p>
           <form id="login-form" method="post">
             <label for="email">Email</label>
             <input id="email" type="email" autocomplete="username" maxlength="320" required />
@@ -28,13 +38,32 @@
             <input id="password" type="password" autocomplete="current-password" maxlength="1000" required />
             <button type="submit" class="primary">Đăng nhập</button>
           </form>
+          <div id="login-status-slot">
+            <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
+          </div>
         </div>
       </section>
-      <section id="workspace" hidden>
-        <nav id="menu" aria-label="Chức năng"></nav>
-        <div id="view" tabindex="-1"></div>
-      </section>
-      <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
     </main>
+    <div id="workspace" class="app" hidden>
+      <aside class="sidebar">
+        <div class="brand-mark">
+          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
+            <path d="M3 9.5 12 5l9 4.5-9 4.5-9-4.5Z" />
+            <path d="M7 12v4.2c0 1.1 2.2 2.3 5 2.3s5-1.2 5-2.3V12" />
+            <path d="M21 9.5V15" />
+          </svg>
+          <span>Quản lý trung tâm</span>
+        </div>
+        <nav id="menu" aria-label="Chức năng"></nav>
+        <div class="who" id="who" hidden>
+          <span id="role-label" class="role-chip"></span>
+          <button id="logout" type="button" class="quiet">Đăng xuất</button>
+        </div>
+      </aside>
+      <main class="content">
+        <div id="view" tabindex="-1"></div>
+        <div id="content-status-slot"></div>
+      </main>
+    </div>
   </body>
 </html>
