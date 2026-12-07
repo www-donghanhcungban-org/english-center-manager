@@ -58,5 +58,13 @@ jobs:
           # Ngữ cảnh `job` chỉ có ở `steps[*].env`, không ở `jobs.<id>.env` — đặt ở job làm cả workflow không hợp lệ.
           PG_TOOLS_CONTAINER: ${{ job.services.postgres.id }}
         run: .xtemplates/scripts/dev-task.sh test
+      - name: Bộ nghiệm thu khoá (lệnh `acceptance` của xt.yaml — AUD-TEST-001)
+        # `test` (ở trên) loại test/acceptance/** (vitest.config.ts); lệnh `test` của xt.yaml không tự chạy bộ này,
+        # nên không workflow nào trước đây bảo vệ S-001…S-010/INV dù tên job gợi ý có. Thêm bước riêng, không gộp
+        # vào bước trên để giữ output JUnit của mỗi bộ tách bạch. `acceptance` không nằm trong tập task cố định của
+        # dev-task.sh (framework) — chạy đúng nguyên văn lệnh khai ở xt.yaml thay vì qua dev-task.sh.
+        env:
+          PG_TOOLS_CONTAINER: ${{ job.services.postgres.id }}
+        run: pnpm exec vitest run --config vitest.acceptance.config.ts
       - name: Artifact có digest (lệnh `build` của xt.yaml)
         run: .xtemplates/scripts/dev-task.sh build
