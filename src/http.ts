@@ -3,6 +3,19 @@ import type { IncomingMessage } from "node:http";
 import { authenticate, type Principal } from "./auth.ts";
 import type { Db } from "./db.ts";
 
+// Handler đã xác thực: máy chủ gọi `principal()` trước rồi đưa `who` vào.
+export interface ApiCtx {
+  db: Db;
+  today: () => string; // YYYY-MM-DD theo giờ Việt Nam
+}
+export type ApiResult = [number, unknown];
+export type AuthedHandler = (
+  ctx: ApiCtx,
+  req: IncomingMessage,
+  who: Principal,
+  id: string,
+) => Promise<ApiResult>;
+
 export const MAX_BODY = 64 * 1024;
 
 export class HttpError extends Error {

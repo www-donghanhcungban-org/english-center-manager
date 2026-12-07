@@ -91,6 +91,47 @@ export interface Database {
     revoked_at: Date | null;
     recorded_by: string;
   };
+  ledger_entries: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    student_id: string;
+    invoice_id: string | null;
+    kind: "debit" | "credit" | "reversal";
+    amount_vnd: number;
+    source: "invoice" | "bank_tx" | "manual";
+    source_ref: string;
+    actor: string | null;
+    at: Generated<Date>;
+  };
+  invoices: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    student_id: string;
+    enrollment_id: string;
+    period: string;
+    amount_vnd: number;
+    payment_code: string;
+    status: Generated<"unpaid" | "paid" | "void">;
+    created_by: string | null;
+    created_at: Generated<Date>;
+  };
+  invoice_exemptions: {
+    tenant_id: Generated<string>;
+    enrollment_id: string;
+    period: string;
+    reason: string;
+    discount_vnd: Generated<number>;
+    created_at: Generated<Date>;
+  };
+  enrollment_discounts: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    enrollment_id: string;
+    kind: "percent" | "amount";
+    value: number;
+    label: string;
+    created_at: Generated<Date>;
+  };
   class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };
   students: {
     id: Generated<string>;
@@ -182,6 +223,13 @@ export function timeoutsFromEnv(env: NodeJS.ProcessEnv = process.env): Timeouts 
   };
 }
 
+// bigint (oid 20) → number: tiền là số nguyên đồng ≤ 2^53−1; giá trị vượt giới hạn an toàn thì lỗi (không làm tròn âm thầm).
+export function parseInt8(v: string): number {
+  const n = Number(v);
+  if (!Number.isSafeInteger(n)) throw new Error(`bigint ngoài giới hạn số nguyên an toàn: ${v}`);
+  return n;
+}
+
 export function createDb(url: string, max = 10, timeouts: Timeouts = timeoutsFromEnv()): Db {
   const pool = new pg.Pool({
     connectionString: url,
@@ -193,7 +241,9 @@ export function createDb(url: string, max = 10, timeouts: Timeouts = timeoutsFro
       getTypeParser: ((oid: number, format?: "text" | "binary") =>
         oid === 1082
           ? (v: string) => v
-          : pg.types.getTypeParser(oid, format as "text")) as typeof pg.types.getTypeParser,
+          : oid === 20
+            ? parseInt8
+            : pg.types.getTypeParser(oid, format as "text")) as typeof pg.types.getTypeParser,
     },
   });
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
