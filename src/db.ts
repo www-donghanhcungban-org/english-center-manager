@@ -4,6 +4,8 @@
 import { type Generated, Kysely, PostgresDialect, sql, type Transaction } from "kysely";
 import pg from "pg";
 
+export type Role = "manager" | "accountant" | "teacher" | "parent";
+
 export interface Database {
   tenants: { id: string; name: string; created_at: Generated<Date> };
   users: {
@@ -11,6 +13,7 @@ export interface Database {
     tenant_id: string;
     email: string;
     password_hash: string;
+    role: Role;
     created_at: Generated<Date>;
   };
   sessions: {
@@ -25,6 +28,101 @@ export interface Database {
     tenant_id: Generated<string>;
     body: string;
     created_by: string;
+    created_at: Generated<Date>;
+  };
+  branches: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    name: string;
+    active: Generated<boolean>;
+    created_at: Generated<Date>;
+  };
+  courses: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    name: string;
+    active: Generated<boolean>;
+    created_at: Generated<Date>;
+  };
+  teachers: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    user_id: string | null;
+    full_name: string;
+    active: Generated<boolean>;
+    created_at: Generated<Date>;
+  };
+  classes: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    branch_id: string;
+    course_id: string | null;
+    name: string;
+    tuition_rule: unknown;
+    active: Generated<boolean>;
+    created_at: Generated<Date>;
+  };
+  class_assignments: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    class_id: string;
+    teacher_id: string;
+    from_date: string;
+    to_date: string | null;
+    created_at: Generated<Date>;
+  };
+  student_profiles: {
+    student_id: string;
+    tenant_id: Generated<string>;
+    contact_phone: string | null;
+    address: string | null;
+    notes: string | null;
+    published: Generated<boolean>;
+    published_child_assent: Generated<boolean>;
+    updated_at: Generated<Date>;
+  };
+  consent_records: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    student_id: string;
+    guardian_id: string;
+    purpose: "extended_data" | "publish";
+    granted_at: Generated<Date>;
+    revoked_at: Date | null;
+    recorded_by: string;
+  };
+  class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };
+  students: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    branch_id: string;
+    full_name: string;
+    birth_date: string;
+    status: Generated<"pending" | "active" | "inactive">;
+    created_at: Generated<Date>;
+  };
+  guardians: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    user_id: string | null;
+    full_name: string;
+    phone: string | null;
+    created_at: Generated<Date>;
+  };
+  student_guardians: {
+    student_id: string;
+    guardian_id: string;
+    tenant_id: Generated<string>;
+    relationship: Generated<string>;
+    created_at: Generated<Date>;
+  };
+  enrollments: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    student_id: string;
+    class_id: string;
+    start_date: string;
+    end_date: string | null;
     created_at: Generated<Date>;
   };
   jobs: {
@@ -90,6 +188,13 @@ export function createDb(url: string, max = 10, timeouts: Timeouts = timeoutsFro
     max,
     connectionTimeoutMillis: timeouts.connectMs,
     statement_timeout: timeouts.statementMs,
+    // DATE (oid 1082) giữ nguyên chuỗi 'YYYY-MM-DD' — không để pg đổi sang Date theo múi giờ máy (ngày học, kỳ học phí).
+    types: {
+      getTypeParser: ((oid: number, format?: "text" | "binary") =>
+        oid === 1082
+          ? (v: string) => v
+          : pg.types.getTypeParser(oid, format as "text")) as typeof pg.types.getTypeParser,
+    },
   });
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }

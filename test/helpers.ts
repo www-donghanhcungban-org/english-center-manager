@@ -60,7 +60,7 @@ export async function seedTenant(db: Db, label: string): Promise<Tenant> {
   await db.insertInto("tenants").values({ id, name: label }).execute();
   const email = `${label}-${id.slice(0, 8)}@example.test`;
   const password = randomBytes(12).toString("base64url");
-  const userId = await createUser(db, id, email, password);
+  const userId = await createUser(db, id, email, password, "manager");
   return { id, userId, email, password };
 }
 

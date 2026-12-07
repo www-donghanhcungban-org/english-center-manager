@@ -208,7 +208,24 @@ describe("migration", () => {
         SELECT relname FROM pg_class WHERE relrowsecurity AND relforcerowsecurity ORDER BY relname`.execute(
         raw,
       );
-      expect(rls.rows.map((r) => r.relname)).toEqual(["job_effects", "jobs", "notes"]);
+      // Mọi bảng nghiệp vụ có tenant_id phải bật RLS + FORCE; thêm bảng mới thì thêm vào danh sách này (cố ý, không tự động).
+      expect(rls.rows.map((r) => r.relname)).toEqual([
+        "branches",
+        "class_assignments",
+        "class_sessions",
+        "classes",
+        "consent_records",
+        "courses",
+        "enrollments",
+        "guardians",
+        "job_effects",
+        "jobs",
+        "notes",
+        "student_guardians",
+        "student_profiles",
+        "students",
+        "teachers",
+      ]);
     } finally {
       await dropDatabase(scratch.db, scratch.name);
     }

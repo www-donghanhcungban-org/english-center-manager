@@ -112,6 +112,9 @@ function breakingChanges(): string[] {
 function conforms(schema: Schema, value: unknown, at: string): string[] {
   const s = resolve(current, schema);
   const kind = Array.isArray(value) ? "array" : value === null ? "null" : typeof value;
+  if (s.type === "integer") {
+    return Number.isInteger(value) ? [] : [`${at}: cần integer, nhận ${kind}`];
+  }
   if (s.type && s.type !== kind) return [`${at}: cần ${s.type}, nhận ${kind}`];
   const out: string[] = [];
   const obj = (value ?? {}) as Record<string, unknown>;
@@ -189,6 +192,70 @@ describe("contract khi chạy", () => {
     expect([created.status, bad.status, list.status, one.status, missing.status]).toEqual([
       201, 422, 200, 200, 404,
     ]);
+  });
+
+  it("các endpoint danh mục khớp schema đã khai", async () => {
+    const t = await seedTenant(db, "e");
+    const token = await loginAs(base, t);
+    const problems: string[] = [];
+    const check = async (spec: string, method: string, path: string, body?: unknown, want?: number) => {
+      const r = await call(base, method.toUpperCase(), path, body, token);
+      if (want !== undefined && r.status !== want) problems.push(`${method} ${path}: ${r.status} ≠ ${want}`);
+      problems.push(...conforms(schemaFor(spec, method, r.status), r.json, `${method} ${path} ${r.status}`));
+      return r.json;
+    };
+    await check("/v1/me", "get", "/v1/me", undefined, 200);
+    const br = await check("/v1/branches", "post", "/v1/branches", { name: "CS" }, 201);
+    await check("/v1/branches", "get", "/v1/branches", undefined, 200);
+    await check("/v1/branches", "post", "/v1/branches", { name: "" }, 422);
+    const cls = await check(
+      "/v1/classes",
+      "post",
+      "/v1/classes",
+      {
+        branch_id: br.id,
+        name: "L",
+        tuition_rule: { type: "monthly", amount_vnd: 1 },
+        sessions: ["2027-01-02"],
+      },
+      201,
+    );
+    await check("/v1/classes", "get", "/v1/classes", undefined, 200);
+    await check("/v1/classes/{id}", "get", `/v1/classes/${String(cls.id)}`, undefined, 200);
+    await check("/v1/classes/{id}", "get", "/v1/classes/khong-co", undefined, 404);
+    const st = await check(
+      "/v1/students",
+      "post",
+      "/v1/students",
+      { full_name: "A", birth_date: "2000-01-01", branch_id: br.id },
+      201,
+    );
+    await check("/v1/students", "get", "/v1/students", undefined, 200);
+    await check("/v1/students/{id}", "get", `/v1/students/${String(st.id)}`, undefined, 200);
+    await check(
+      "/v1/enrollments",
+      "post",
+      "/v1/enrollments",
+      { student_id: st.id, class_id: cls.id, start_date: "2027-01-01" },
+      201,
+    );
+    await check("/v1/teachers", "post", "/v1/teachers", { full_name: "GV" }, 201);
+    await check("/v1/teachers", "get", "/v1/teachers", undefined, 200);
+    await check(
+      "/v1/students/import",
+      "post",
+      "/v1/students/import",
+      { csv: "full_name,birth_date,branch_id\nB,2000-01-01,x", branch_id: br.id },
+      200,
+    );
+    await check(
+      "/v1/users",
+      "post",
+      "/v1/users",
+      { email: "p@example.test", password: "mat-khau-dai-dai", role: "parent" },
+      201,
+    );
+    expect(problems).toEqual([]);
   });
 
   it("đăng nhập quá tải (503 busy) khớp schema đã khai", async () => {

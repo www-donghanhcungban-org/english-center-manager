@@ -2,7 +2,7 @@
 import { createHash, randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { sql } from "kysely";
-import type { Db } from "./db.ts";
+import type { Db, Role } from "./db.ts";
 
 type Cost = { N: number; r: number; p: number; maxmem: number };
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: Cost) => Promise<Buffer>;
@@ -47,7 +47,10 @@ function tokenHash(token: string): string {
 export interface Principal {
   userId: string;
   tenantId: string;
+  role: Role;
 }
+
+export const ROLES: readonly Role[] = ["manager", "accountant", "teacher", "parent"];
 
 // Mật khẩu giả để so khi email không tồn tại — thời gian trả lời không lộ email nào có thật.
 const DUMMY = `scrypt$N=${COST.N},r=${COST.r},p=${COST.p}$${randomBytes(16).toString("base64url")}$${randomBytes(KEY_LEN).toString("base64url")}`;
@@ -90,16 +93,24 @@ export async function purgeExpiredSessions(db: Db): Promise<number> {
 }
 
 export async function authenticate(db: Db, token: string): Promise<Principal | null> {
+  // Vai trò đọc từ `users` mỗi request: đổi/thu vai trò có hiệu lực ngay, không đợi phiên hết hạn.
   const row = await db
     .selectFrom("sessions")
-    .select(["user_id", "tenant_id"])
-    .where("token_hash", "=", tokenHash(token))
-    .where("expires_at", ">", sql<Date>`now()`)
+    .innerJoin("users", "users.id", "sessions.user_id")
+    .select(["sessions.user_id", "sessions.tenant_id", "users.role"])
+    .where("sessions.token_hash", "=", tokenHash(token))
+    .where("sessions.expires_at", ">", sql<Date>`now()`)
     .executeTakeFirst();
-  return row ? { userId: row.user_id, tenantId: row.tenant_id } : null;
+  return row ? { userId: row.user_id, tenantId: row.tenant_id, role: row.role } : null;
 }
 
-export async function createUser(db: Db, tenantId: string, email: string, password: string): Promise<string> {
+export async function createUser(
+  db: Db,
+  tenantId: string,
+  email: string,
+  password: string,
+  role: Role,
+): Promise<string> {
   const id = randomUUID();
   await db
     .insertInto("users")
@@ -108,6 +119,7 @@ export async function createUser(db: Db, tenantId: string, email: string, passwo
       tenant_id: tenantId,
       email: email.trim().toLowerCase(),
       password_hash: await hashPassword(password),
+      role,
     })
     .execute();
   return id;

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="" />
+    <title>Quản lý trung tâm</title>
+    <link rel="stylesheet" href="/app.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="masthead">
+      <div class="brand">Quản lý trung tâm</div>
+      <div class="who" id="who" hidden>
+        <span id="role-label"></span>
+        <button id="logout" type="button" class="quiet">Đăng xuất</button>
+      </div>
+    </header>
+    <main>
+      <noscript>Hãy bật JavaScript để sử dụng ứng dụng.</noscript>
+      <section id="login-panel" aria-labelledby="login-title">
+        <div class="card narrow">
+          <h1 id="login-title">Đăng nhập</h1>
+          <form id="login-form" method="post">
+            <label for="email">Email</label>
+            <input id="email" type="email" autocomplete="username" maxlength="320" required />
+            <label for="password">Mật khẩu</label>
+            <input id="password" type="password" autocomplete="current-password" maxlength="1000" required />
+            <button type="submit" class="primary">Đăng nhập</button>
+          </form>
+        </div>
+      </section>
+      <section id="workspace" hidden>
+        <nav id="menu" aria-label="Chức năng"></nav>
+        <div id="view" tabindex="-1"></div>
+      </section>
+      <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
+    </main>
+  </body>
+</html>

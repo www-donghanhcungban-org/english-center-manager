@@ -1,0 +1,97 @@
+# API-CONTRACT — Thu học phí · phiên bản API v1 · hợp đồng phiên bản 2 · 2026-12-06
+
+> Spec gốc: docs/specs/SPEC-thu-hoc-phi.md (F-002…F-005) · Đây là **hợp đồng công khai** cho bộ nghiệm thu độc lập (T-002): bài nghiệm thu chỉ dùng HTTP và các lệnh khởi động ghi dưới đây, không import mã `src/`, không đọc/ghi bảng DB trực tiếp (trừ tạo/xoá cơ sở dữ liệu thử).
+> File máy đọc `contract/openapi.json` sẽ được mở rộng ở T-006/T-010/T-011 theo đúng hợp đồng này; lệch → sửa tài liệu này trước, rồi khoá lại bằng `acceptance amend`.
+
+## 1. Chạy ứng dụng để nghiệm thu
+- Cơ sở dữ liệu: bài thử tự tạo một database mới trên máy chủ ở `DATABASE_URL` (vai trò có `CREATEDB`), chạy `node src/migrate.ts up` với `DATABASE_URL` trỏ database đó.
+- Tạo trung tâm + quản lý đầu tiên bằng lệnh: `node scripts/bootstrap-tenant.ts --name <tên> --email <email> --password <mật khẩu ≥ 20 ký tự>`; in một dòng JSON `{"tenant_id":"<uuid>","user_id":"<uuid>"}` rồi thoát 0. Người tạo có vai trò `manager`.
+- Khởi động: `node src/server.ts` với env `DATABASE_URL`, `PORT` (cổng trống do bài thử chọn), `SEPAY_WEBHOOK_SECRET` (chuỗi bài thử chọn). Sẵn sàng khi `GET /healthz` trả 200.
+- Mọi thời điểm trong dữ liệu do bài thử đưa vào (payload webhook, `period`, `start_date`); ứng dụng không được phụ thuộc đồng hồ máy để ra kết quả của các scenario.
+
+## 2. Nguyên tắc chung
+- JSON UTF-8. ID là UUID. Tiền: số nguyên đồng Việt Nam, trường tên `*_vnd`, luôn ≥ 0 (số không hợp lệ → 422).
+- Xác thực: `POST /v1/login` `{"email","password"}` → 200 `{"token":"..."}` (đã có); các endpoint dưới đây dùng `Authorization: Bearer <token>`, trừ webhook SePay.
+- Vai trò: `manager` (quản lý), `accountant` (kế toán), `teacher` (giáo viên), `parent` (phụ huynh). Thiếu/sai token → 401. Sai vai trò → 403. Tài nguyên ngoài phạm vi quan hệ của người gọi → 404 (không lộ tồn tại). Mọi tài nguyên thuộc đúng một trung tâm; người của trung tâm khác không thấy gì → 404.
+- Lỗi: `{"error":"<mã>"}` với mã ở SPEC §6 (`unauthorized`, `payload_too_large`, `invalid_payload`, `period_locked`, `not_found`, `forbidden`, `invalid_input`).
+
+## 3. Thiết lập dữ liệu (vai trò `manager`)
+| Method | Path | Body | Thành công |
+|---|---|---|---|
+| POST | `/v1/users` | `{"email","password","role"}` role ∈ `accountant`,`manager`,`teacher`,`parent` | 201 `{"id"}` |
+| POST | `/v1/branches` | `{"name"}` | 201 `{"id"}` |
+| POST | `/v1/bank-accounts` | `{"account_number","gateway"}` — tài khoản nhận tiền của trung tâm; webhook dùng để biết giao dịch thuộc trung tâm nào | 201 `{"id"}` |
+| POST | `/v1/classes` | `{"branch_id","name","tuition_rule","sessions":["YYYY-MM-DD",…],"teacher_id"?}` — `sessions` là danh sách ngày buổi học đã lên lịch | 201 `{"id"}` |
+| POST | `/v1/students` | `{"full_name","birth_date":"YYYY-MM-DD","branch_id"}` (bài thử dùng học viên ≥ 16 tuổi tại ngày thử, trừ khi scenario nói khác) | 201 `{"id"}` |
+| POST | `/v1/students/{id}/guardians` | `{"user_id"}` — liên kết tài khoản `parent` với học viên | 201 |
+| POST | `/v1/enrollments` | `{"student_id","class_id","start_date"}` | 201 `{"id"}` |
+| POST | `/v1/enrollments/{id}/discounts` | `{"kind":"percent"\|"amount","value":<số nguyên>,"label"}` | 201 |
+
+`tuition_rule` là một trong:
+- `{"type":"monthly","amount_vnd":N}` — mỗi kỳ (tháng) một khoản N.
+- `{"type":"course","total_vnd":N,"months":M}` — thu một lần ở kỳ đầu tiên của học viên (kỳ chứa `start_date`), các kỳ sau không sinh phiếu.
+- `{"type":"per_session","amount_vnd":N}` — N × số buổi tính phí trong kỳ (dùng ở lát 5, **chưa thuộc bộ nghiệm thu T-002**).
+
+Tính tiền một phiếu (đồng, số nguyên), theo thứ tự: (1) cơ sở = `amount_vnd` (monthly) hoặc `total_vnd` (course); (2) monthly với `start_date` nằm trong kỳ: cơ sở = làm tròn xuống `amount_vnd × buổi còn lại / tổng buổi của kỳ`, trong đó buổi còn lại = số ngày trong `sessions` thuộc kỳ và ≥ `start_date`; (3) trừ các giảm giá `percent` (cộng dồn phần trăm, làm tròn xuống đồng); (4) rồi trừ các giảm giá `amount`; (5) kết quả < 0 thì 0. Kết quả 0 → **không sinh phiếu**, ghi nhận bỏ qua. *Mặc định chờ chủ trung tâm xác nhận (Q-1).*
+
+## 4. Học phí và công nợ (vai trò `accountant` hoặc `manager`, trừ khi ghi khác)
+| Method | Path | Mô tả | Thành công |
+|---|---|---|---|
+| POST | `/v1/invoices/generate` | `{"period":"YYYY-MM","class_id"?}` — sinh phiếu cho mọi ghi danh còn hiệu lực trong kỳ (chưa có phiếu kỳ đó); chạy lại an toàn, kể cả song song | 200 `{"created":n,"skipped":m}` |
+| GET | `/v1/invoices?student_id=&period=&status=` | danh sách phiếu | 200 `{"items":[{"id","student_id","enrollment_id","period","amount_vnd","status","payment_code"}]}` — `status` ∈ `unpaid`,`paid`,`void` |
+| POST | `/v1/invoices/{id}/void` | hủy phiếu chưa thu bằng bút toán đảo | 200 `{"status":"void"}`; phiếu đã `paid` → 409 `invalid_state` |
+| GET | `/v1/students/{id}/ledger` | sổ công nợ học viên. Người gọi: `accountant`/`manager`; `parent` chỉ của con mình | 200 `{"balance_vnd":N,"entries":[{"kind":"debit"\|"credit"\|"reversal","amount_vnd","source":"invoice"\|"bank_tx"\|"manual","source_ref","invoice_id"}]}` |
+
+- `payment_code`: khớp `^HP[0-9A-HJKMNP-TV-Z]{7}$` (chữ Crockford base32 viết hoa, bỏ I, L, O, U; ký tự cuối là ký tự kiểm), duy nhất trong trung tâm, không chứa dữ liệu cá nhân.
+- `balance_vnd` = tổng `debit` − tổng `credit` − tổng `reversal`: số tiền học viên còn nợ. Sinh phiếu → ghi một `debit` bằng `amount_vnd`; thu tiền khớp → một `credit`; hủy phiếu → một `reversal` bằng `debit` gốc. Sổ chỉ thêm, không sửa/xoá.
+
+## 5. Webhook SePay (không dùng Bearer)
+`POST /v1/webhooks/sepay`, `Content-Type: application/json`.
+- Header bắt buộc: `X-SePay-Timestamp` (Unix giây) và `X-SePay-Signature: sha256=<hex>` với `hex = HMAC-SHA256(SEPAY_WEBHOOK_SECRET, "<timestamp>.<raw_body>")` tính trên đúng byte thân yêu cầu. Thiếu header, sai chữ ký, hoặc timestamp lệch giờ máy chủ quá 300 giây → 401 `{"error":"unauthorized"}`, không lưu gì. Thân > 64 KiB → 413.
+- Thân (theo tài liệu SePay đã xác minh, `docs/research/2026-12-06-tich-hop-va-kha-thi.md` §1): `{"id":<int>,"gateway","transactionDate":"YYYY-MM-DD HH:mm:ss" (giờ Việt Nam),"accountNumber","code":<string|null>,"content","transferType":"in"|"out","transferAmount":<int>,"accumulated":<int>,"subAccount":<string|null>,"referenceCode","description"}`. Trung tâm được xác định bằng `accountNumber` đã khai ở `/v1/bank-accounts`; không khớp trung tâm nào → vẫn 200 `{"success":true}` nhưng không ghi gì vào dữ liệu của bất kỳ trung tâm (ghi log vận hành).
+- Thành công — **kể cả khi giao dịch trùng id đã xử lý, giao dịch tiền ra, hoặc tạo mục lệch** — luôn: HTTP 200, `{"success":true}`, trong vòng 30 giây. Chỉ trả khi đã lưu bền bản ghi giao dịch.
+- Ứng dụng tự trích mã thanh toán từ `content` (không tin riêng trường `code`): tìm chuỗi khớp `HP[0-9A-HJKMNP-TV-Z]{7}` không phân biệt hoa/thường, hợp lệ khi ký tự kiểm đúng và có phiếu tương ứng.
+
+Kết quả xử lý một giao dịch `in`:
+| Điều kiện | Kết quả |
+|---|---|
+| đúng một mã hợp lệ, phiếu `unpaid`, `transferAmount` = `amount_vnd` | một `credit` ở sổ, phiếu `paid`, giao dịch `matched` |
+| đúng một mã hợp lệ nhưng số tiền nhỏ hơn / lớn hơn | mục lệch `underpaid` / `overpaid`; sổ và phiếu không đổi |
+| không có mã trong `content` | mục lệch `no_code` |
+| có chuỗi dạng mã nhưng sai ký tự kiểm hoặc không có phiếu | mục lệch `unknown_code` |
+| hai mã khác nhau trở lên | mục lệch `multiple_codes` |
+| mã hợp lệ nhưng phiếu đã `paid` hoặc `void` | mục lệch `already_paid` |
+| giao dịch `out` | chỉ lưu; không mục lệch, không đổi sổ |
+
+## 6. Giao dịch lệch và đối soát (`accountant`/`manager`)
+| Method | Path | Mô tả | Thành công |
+|---|---|---|---|
+| GET | `/v1/payment-exceptions?status=open` | danh sách | 200 `{"items":[{"id","bank_tx_id","reason","status","amount_vnd","content","transaction_day":"YYYY-MM-DD"}]}`; `reason` ∈ `underpaid`,`overpaid`,`no_code`,`unknown_code`,`multiple_codes`,`already_paid`,`possible_duplicate`; `status` ∈ `open`,`assigned`,`refunded_offline`,`ignored` |
+| POST | `/v1/payment-exceptions/{id}/assign` | `{"invoice_id","note"}` — gán tay vào phiếu `unpaid`; ghi một `credit` bằng số tiền giao dịch, nguồn `manual`; phiếu `paid` nếu đủ tiền | 200 `{"status":"assigned"}`; `teacher`/`parent` gọi → 403; ngày giao dịch đã khoá → 409 `period_locked` |
+| POST | `/v1/payment-exceptions/{id}/resolve` | `{"outcome":"refunded_offline"\|"ignored","note"}` | 200 |
+| GET | `/v1/reconciliation/{day}` | `day` = `YYYY-MM-DD` theo giờ Việt Nam | 200 `{"day","total_in_vnd","auto_matched_vnd","manually_assigned_vnd","open_exceptions_vnd","resolved_other_vnd","locked":bool}`; luôn `total_in_vnd` = tổng bốn khoản còn lại |
+| POST | `/v1/reconciliation/{day}/close` | khoá ngày | 200 `{"locked":true}` |
+| POST | `/v1/bank-transactions/import` | bù giao dịch bị lỡ webhook: `{"items":[{"reference_code","transaction_date":"YYYY-MM-DD HH:mm:ss","account_number","amount_vnd","content","transfer_type"}]}` | 200 `{"created":n,"skipped":m,"flagged":k}` |
+
+- Nhập sao kê: mỗi dòng đi qua đúng bộ khớp ở §5. Dòng trùng một giao dịch đã có (cùng `reference_code`, cùng số tiền, cùng ngày giờ VN) → `skipped`. Nếu một webhook về muộn trùng `reference_code` + số tiền + ngày với giao dịch đã nhập từ sao kê → không ghi `credit` thứ hai; tạo mục lệch `possible_duplicate`.
+- Giờ giao dịch lưu UTC; ngày đối soát = ngày theo giờ Việt Nam (UTC+7) của `transactionDate`/`transaction_date`.
+
+## 7. Phân quyền tóm tắt
+| Hành động | manager | accountant | teacher | parent |
+|---|---|---|---|---|
+| thiết lập dữ liệu §3 | có | không (403) | không | không |
+| sinh/xem/hủy phiếu, xử lý lệch, đối soát §4–§6 | có | có | không | không |
+| xem sổ công nợ | mọi học viên | mọi học viên | không | chỉ con mình (khác → 404) |
+
+## 8. Quy ước bổ sung (hợp đồng v2 — chốt các chỗ tác giả nghiệm thu nêu mơ hồ, D-011)
+1. **Giảm giá:** các `percent` cộng số học (10% + 5% = 15%) rồi áp một lần: `sau_% = cơ_sở − floor(cơ_sở × tổng_% / 100)`; tổng % > 100 → 422 `invalid_input` khi tạo discount; `value` âm hoặc không nguyên → 422 `invalid_input`.
+2. **`source_ref` của sổ:** không bao giờ null. `source = invoice` → id phiếu; `bank_tx` → id bản ghi giao dịch ngân hàng (duy nhất cho mỗi giao dịch; một giao dịch tạo tối đa một `credit`); `manual` → id mục lệch được gán.
+3. **Nhập sao kê** `{"created","skipped","flagged"}`: `created` = số dòng tạo thành giao dịch mới (gồm cả dòng thành mục lệch); `skipped` = số dòng trùng giao dịch đã có; `flagged` = số dòng trong `created` đã sinh mục lệch. Khớp trùng sao kê: cùng `reference_code`, cùng số tiền và cùng **ngày** theo giờ Việt Nam.
+4. **Thứ tự lý do lệch khi nhiều điều kiện cùng đúng:** `multiple_codes` (≥ 2 mã *khác nhau*; cùng một mã lặp lại chỉ tính một) → `unknown_code` → `already_paid` → `underpaid`/`overpaid`.
+5. **Webhook thân sai:** thiếu trường bắt buộc, sai kiểu, `transferAmount` không phải số nguyên dương → 400 `{"error":"invalid_payload"}` (khác nguyên tắc 422 của các endpoint khác; bản thô vẫn lưu để điều tra, không đổi sổ). Chỉ sau khi chữ ký hợp lệ.
+6. **Gán tay (`assign`):** ghi một `credit` bằng đúng số tiền giao dịch, phiếu `paid` khi tổng `credit` ≥ `amount_vnd`, ngược lại vẫn `unpaid`. Phiếu không còn `unpaid` (`paid`/`void`) → 409 `invalid_state`. Mục lệch đã `assigned`/`resolved` được gán lại → 409 `invalid_state`. `resolve` ở ngày đã khoá → 409 `period_locked` như `assign`.
+7. **Tập hợp của báo cáo đối soát:** `total_in_vnd` = tổng giao dịch `in` có ngày giờ VN thuộc `day`. `auto_matched_vnd` = đã tự gạch; `manually_assigned_vnd` = mục lệch `assigned`; `open_exceptions_vnd` = mục lệch `open`; `resolved_other_vnd` = mục lệch `refunded_offline` hoặc `ignored`. Giao dịch `out` không tính.
+8. **Danh sách:** GĐ1 không phân trang, tối đa 1000 dòng; bỏ trống `status` = mọi trạng thái; `student_id` của trung tâm khác → 200 `{"items":[]}`; `/students/{id}/ledger` của trung tâm khác → 404.
+9. **Phiếu `void`** vẫn chiếm chỗ của (ghi danh, kỳ): `generate` lại bỏ qua (`skipped`), không tạo phiếu mới. Cấp lại phiếu sau hủy là việc của lát sau.
+10. **Lỗi đầu vào các endpoint khác:** `period` sai định dạng, tiền không nguyên/âm → 422 `invalid_input`. Phiếu 0 đ do giảm giá đủ tính vào `skipped`.
+11. **Chưa thuộc bộ T-002** (bổ sung bằng `acceptance amend` khi làm): webhook tới ngày đã khoá; thời gian phản hồi p95; ghi bản thô khi `invalid_payload`; job đối soát tự chạy; lỗi DB giữa chừng.
