@@ -1,4 +1,4 @@
-// Bất biến sổ cái (SPEC §7 "Đúng tiền"): sau chuỗi thao tác ngẫu nhiên có seed cố định,
+// S-010 — Bất biến sổ cái (SPEC §7 "Đúng tiền"): sau chuỗi thao tác ngẫu nhiên có seed cố định,
 //  (1) mọi học viên: balance_vnd = Σdebit − Σcredit − Σreversal (kiểm sau từng thao tác);
 //  (2) tổng credit sinh ra cho mỗi giao dịch (webhook/sao kê) ≤ 1 lần số tiền của nó;
 //  (3) mỗi phiếu có đúng một debit; phiếu void có đúng một reversal bằng debit gốc.
