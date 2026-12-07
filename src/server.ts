@@ -259,6 +259,22 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
   });
 }
 
+// Điểm vào cho nền tảng serverless (Vercel nạp file này như module nên `import.meta.main` sai và không có gì lắng nghe):
+// export mặc định là hàm (req, res). Ứng dụng dựng lười ở lần gọi đầu và tái dùng khi môi trường còn ấm; pool nhỏ vì mỗi
+// instance giữ kết nối riêng (đặt DB_POOL_MAX nếu dùng bộ gộp kết nối ở phía DB). Thiếu DATABASE_URL → 503 rõ ràng,
+// không sập hàm. Migration không chạy ở đây: chạy `pnpm migrate` với DATABASE_URL trước khi dùng.
+let serverless: Server | undefined;
+export default function handler(req: IncomingMessage, res: ServerResponse): void {
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    send(res, 503, { error: "database_not_configured" });
+    return;
+  }
+  const max = Number(process.env.DB_POOL_MAX ?? 3);
+  serverless ??= createApp(createDb(url, Number.isSafeInteger(max) && max >= 1 ? max : 3));
+  serverless.emit("request", req, res);
+}
+
 if (import.meta.main) {
   const url = process.env.DATABASE_URL;
   if (!url) {
