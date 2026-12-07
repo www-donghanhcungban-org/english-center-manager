@@ -37,6 +37,14 @@ function teacherAssigned(who: Principal, classRef: string, day: string) {
       AND ca.from_date <= ${day}::date AND (ca.to_date IS NULL OR ca.to_date >= ${day}::date))`;
 }
 
+// Như `teacherAssigned` nhưng ngày lấy từ một CỘT của truy vấn (danh sách buổi học nhiều ngày), không phải một tham số.
+export function teacherAssignedOnDate(who: Principal, classRef: string, dayRef: string) {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM class_assignments ca JOIN teachers t ON t.id = ca.teacher_id
+    WHERE ca.class_id = ${sql.ref(classRef)} AND t.user_id = ${who.userId}::uuid AND t.active
+      AND ca.from_date <= ${sql.ref(dayRef)} AND (ca.to_date IS NULL OR ca.to_date >= ${sql.ref(dayRef)}))`;
+}
+
 // Học viên của người gọi: các con của phụ huynh này.
 function parentOf(who: Principal, studentRef: string) {
   return sql<boolean>`EXISTS (

@@ -77,7 +77,7 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 - [ ] `T-016` E2E trình duyệt luồng A (thu tự động) và B (lệch → gán tay), phiên mới đọc lại; axe trên các màn kế toán (R-001, R-002; sau: T-010, T-013, T-014, T-015; files: tests_e2e/) — Gate: `bash tests_e2e/preview.sh`
 
 ### Lát 5 — Điểm danh & chấm công (F-006)
-- [ ] `T-017` Lịch buổi học theo lớp + điểm danh (có mặt/vắng có phép/vắng không phép) trên màn 360 px; giáo viên chỉ lớp mình (F-006, R-003; sau: T-004, T-006; files: src/attendance.ts, src/migrations/0013_sessions.ts, src/app-ui/attendance/, test/attendance.test.ts) — Gate: `pnpm test test/attendance.test.ts`
+- [x] `T-017` Lịch buổi học theo lớp + điểm danh (có mặt/vắng có phép/vắng không phép) trên màn 360 px; giáo viên chỉ lớp mình (F-006, R-003; sau: T-004, T-006; files: src/attendance.ts, src/migrations/0013_sessions.ts, src/app-ui/attendance/, test/attendance.test.ts) — Gate: `pnpm test test/attendance.test.ts`
 - [ ] `T-018` Chấm công giáo viên từ buổi đã dạy (xác nhận của quản lý), nối học phí "theo buổi" với điểm danh (F-006, F-002; sau: T-009, T-017; files: src/timesheet.ts, test/timesheet.test.ts) — Gate: `pnpm test test/timesheet.test.ts`
 
 ### Lát 6 — Lương và cổng phụ huynh (Should: F-007, F-011)
