@@ -52,7 +52,7 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 
 ### Lát 0 — Nền và nghiệm thu (F-000)
 - [x] `T-001` Điền AGENTS.md §1/§9, PROGRESS.md; cổng đầy đủ xanh trên starter (F-000; files: AGENTS.md, PROGRESS.md) — Gate: `.xtemplates/scripts/dev-task.sh gate`
-- [ ] `T-002` Bộ nghiệm thu độc lập cho SPEC-thu-hoc-phi do `acceptance-author` viết từ SPEC + hợp đồng; khai `acceptance_paths`/`acceptance`/`acceptance_report` trong xt.yaml; `acceptance lock` phải đỏ trước khi có mã (F-002…F-005; sau: T-001; files: test/acceptance/, docs/autopilot/ACCEPTANCE.paths, xt.yaml) — Gate: `python3 .xtemplates/scripts/xt.py acceptance check --json`
+- [x] `T-002` Bộ nghiệm thu độc lập cho SPEC-thu-hoc-phi do `acceptance-author` viết từ SPEC + hợp đồng; khai `acceptance_paths`/`acceptance`/`acceptance_report` trong xt.yaml; `acceptance lock` phải đỏ trước khi có mã (F-002…F-005; sau: T-001; files: test/acceptance/, docs/autopilot/ACCEPTANCE.paths, xt.yaml) — Gate: `python3 .xtemplates/scripts/xt.py acceptance check --json`
 
 ### Lát 1 — Danh mục & phân quyền (F-001)
 - [x] `T-003` Migration danh mục: branches, courses, classes, students, guardians, student_guardians, teachers, enrollments — RLS theo tenant, có `down` (F-001; sau: T-001; files: src/migrations/0006_catalog.ts, test/catalog.test.ts) — Gate: `pnpm test test/catalog.test.ts`
@@ -74,7 +74,7 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 ### Lát 4 — Đối soát & E2E (F-005)
 - [x] `T-014` Danh sách giao dịch lệch: gán tay vào phiếu, tách một giao dịch cho nhiều phiếu, đánh dấu "hoàn tiền ngoài hệ thống", ghi chú; nhật ký người thao tác (F-005, S-002; sau: T-012; topo: review; files: src/exceptions.ts, src/app-ui/exceptions/, test/exceptions.test.ts) — Gate: `pnpm test test/exceptions.test.ts`
 - [x] `T-015` Đối soát ngày theo giờ Việt Nam: job worker chốt ngày, tổng tiền vào = đã gạch + lệch đang mở + lệch đã xử lý; nhập sao kê CSV để bù giao dịch bị lỡ webhook, chống tính trùng chéo nguồn; báo cáo + khoá ngày (F-005, S-008, S-009; sau: T-012; files: src/reconciliation.ts, src/migrations/0012_reconciliation.ts, test/reconciliation.test.ts) — Gate: `pnpm test test/reconciliation.test.ts`
-- [ ] `T-016` E2E trình duyệt luồng A (thu tự động) và B (lệch → gán tay), phiên mới đọc lại; axe trên các màn kế toán (R-001, R-002; sau: T-010, T-013, T-014, T-015; files: tests_e2e/) — Gate: `bash tests_e2e/preview.sh`
+- [x] `T-016` E2E trình duyệt luồng A (thu tự động) và B (lệch → gán tay), phiên mới đọc lại; axe trên các màn kế toán (R-001, R-002; sau: T-010, T-013, T-014, T-015; files: tests_e2e/) — Gate: `bash tests_e2e/preview.sh`
 
 ### Lát 5 — Điểm danh & chấm công (F-006)
 - [x] `T-017` Lịch buổi học theo lớp + điểm danh (có mặt/vắng có phép/vắng không phép) trên màn 360 px; giáo viên chỉ lớp mình (F-006, R-003; sau: T-004, T-006; files: src/attendance.ts, src/migrations/0013_sessions.ts, src/app-ui/attendance/, test/attendance.test.ts) — Gate: `pnpm test test/attendance.test.ts`
@@ -85,7 +85,7 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 - [x] `T-020` Cổng phụ huynh: xem công nợ của con, mã QR chuyển khoản có sẵn số tiền + nội dung mã thanh toán (F-011; sau: T-010; files: src/app-ui/parent/, src/parent-api.ts, test/parent-api.test.ts) — Gate: `pnpm test test/parent-api.test.ts`
 
 ### Lát 7 — Trình MVP
-- [ ] `T-021` Dữ liệu giả (1 trung tâm, 2 cơ sở, 6 lớp, 60 học viên, 8 giáo viên, 1 tháng giao dịch có 10% lệch) + bản dev có receipt + `docs/ops/SETUP-ONCE.md` (sau: T-016, T-018; files: ops/dev/seed.mjs, docs/ops/) — Gate: `python3 .xtemplates/scripts/xt.py deploy run --env dev --json`
+- [x] `T-021` Dữ liệu giả (1 trung tâm, 2 cơ sở, 6 lớp, 60 học viên, 8 giáo viên, 1 tháng giao dịch có 10% lệch) + bản dev có receipt + `docs/ops/SETUP-ONCE.md` (sau: T-016, T-018; files: ops/dev/seed.mjs, docs/ops/) — Gate: `python3 .xtemplates/scripts/xt.py deploy run --env dev --json`
 
 ## Phụ thuộc ngoài
 | Việc | Bên ngoài | Ngày cam kết | Kế hoạch B |
