@@ -1350,10 +1350,13 @@ const VIEWS = {
 
 async function show(name) {
   const view = $("view");
-  view.replaceChildren(el("h1", { text: TITLES[name][me.role] }));
+  // Mỗi lần mở màn có một vùng chứa riêng: màn cũ còn đang tải dữ liệu khi người dùng chuyển màn thì
+  // phần vẽ muộn của nó rơi vào vùng đã bị gỡ khỏi DOM, không chen vào màn mới.
+  const panel = el("div", { class: "view-body" });
+  view.replaceChildren(el("h1", { text: TITLES[name][me.role] }), panel);
   for (const b of $("menu").children) b.toggleAttribute("aria-current", b.dataset.view === name);
   for (const b of $("menu").children) if (b.dataset.view === name) b.setAttribute("aria-current", "page");
-  await VIEWS[name](view);
+  await VIEWS[name](panel);
 }
 
 function openWorkspace() {
