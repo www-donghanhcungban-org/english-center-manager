@@ -13,6 +13,7 @@ const FILES = [
   "contract",
   "ops/dev/Dockerfile",
   "ops/dev/compose.yaml",
+  "ops/dev/demo-data.ts",
   "ops/dev/seed.mjs",
 ];
 const output = process.argv[2] ?? "dist";
