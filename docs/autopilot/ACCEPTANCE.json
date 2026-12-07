@@ -1,0 +1,719 @@
+{
+  "schema": 1,
+  "locks": [
+    {
+      "id": "A-001",
+      "spec": "docs/specs/SPEC-thu-hoc-phi.md",
+      "scenarios": [
+        "S-001",
+        "S-002",
+        "S-003",
+        "S-004",
+        "S-005",
+        "S-006",
+        "S-007",
+        "S-008",
+        "S-009",
+        "S-010"
+      ],
+      "paths": [
+        "test/acceptance/INV-bat-bien-so-cai.test.ts",
+        "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+        "test/acceptance/S-003-luat-hoc-phi.test.ts",
+        "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+        "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+        "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts",
+        "test/acceptance/S-007-phan-quyen.test.ts",
+        "test/acceptance/S-008-doi-soat-ngay.test.ts",
+        "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts"
+      ],
+      "files": {
+        "test/acceptance/INV-bat-bien-so-cai.test.ts": "0ff6bb4606b19011174f87c37413b75fdf5517dfd086ebaceaf11c569767f404",
+        "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts": "fef0d61d3c659277a65405f308f7abf1cd3e8796170dcb445c3c855ae706d628",
+        "test/acceptance/S-003-luat-hoc-phi.test.ts": "9916146dd2baf0092b2bfdb0491e5c12d9be394cbbd2bb9732c76d24498a4220",
+        "test/acceptance/S-004-sinh-lai-cung-ky.test.ts": "5a307b3ac0887f794bc4674b78974ec06709ee718cae04a216f0734f7fe96374",
+        "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts": "8a82c1d6553ed3d9db52b9d8ac095bb2cf956ef385ec1ec89b39ac1709369e91",
+        "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts": "62a1b611d25aa717a6bfcddaa61b52d0af3465df0092933189da2182379aa299",
+        "test/acceptance/S-007-phan-quyen.test.ts": "3695eb3c50c5e2daea3ee8a2db0b5db2d10aacae6cdb6537671e90e2078a5d97",
+        "test/acceptance/S-008-doi-soat-ngay.test.ts": "3c07f1da1d8840a80d53e90f8b68c555fde09e020acd367e3ec4474172532b14",
+        "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts": "74e7f65313a33dc0a39ca2eef0fd7aba2213e6d828602de5816ebc04f8344915"
+      },
+      "cmd_sha256": "87c0c08bba26a26c78cd93ee8bacd10ca3d0259911c516185bbd856910d523e6",
+      "cases": 151,
+      "counts": {
+        "test/acceptance/INV-bat-bien-so-cai.test.ts": 3,
+        "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts": 27,
+        "test/acceptance/S-003-luat-hoc-phi.test.ts": 22,
+        "test/acceptance/S-004-sinh-lai-cung-ky.test.ts": 10,
+        "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts": 19,
+        "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts": 8,
+        "test/acceptance/S-007-phan-quyen.test.ts": 29,
+        "test/acceptance/S-008-doi-soat-ngay.test.ts": 20,
+        "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts": 13
+      },
+      "testcases": {
+        "test/acceptance/INV-bat-bien-so-cai.test.ts": [
+          [
+            "test/acceptance/INV-bat-bien-so-cai.test.ts",
+            "INV bất biến sổ cái sau chuỗi thao tác ngẫu nhiên > INV seed 20270105: 110 thao tác ngẫu nhiên → balance = debit − credit − reversal, mỗi giao dịch credit ≤ 1 lần số tiền, mỗi phiếu đúng một debit"
+          ],
+          [
+            "test/acceptance/INV-bat-bien-so-cai.test.ts",
+            "INV bất biến sổ cái sau chuỗi thao tác ngẫu nhiên > INV seed 424242: 110 thao tác ngẫu nhiên → balance = debit − credit − reversal, mỗi giao dịch credit ≤ 1 lần số tiền, mỗi phiếu đúng một debit"
+          ],
+          [
+            "test/acceptance/INV-bat-bien-so-cai.test.ts",
+            "INV bất biến sổ cái sau chuỗi thao tác ngẫu nhiên > INV seed 7: 110 thao tác ngẫu nhiên → balance = debit − credit − reversal, mỗi giao dịch credit ≤ 1 lần số tiền, mỗi phiếu đúng một debit"
+          ]
+        ],
+        "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts": [
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-001 thu đúng mã, đúng tiền > S-001 ca biên chữ thường: mã viết thường trong nội dung vẫn khớp; trường code của SePay là rác không được tin"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-001 thu đúng mã, đúng tiền > S-001 ca biên code null: trường code của SePay null nhưng nội dung có mã đúng → vẫn gạch nợ"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-001 thu đúng mã, đúng tiền > S-001 ca biên tài khoản lạ: accountNumber không thuộc trung tâm nào → vẫn 200 {success:true}, không ghi gì vào dữ liệu trung tâm"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-001 thu đúng mã, đúng tiền > S-001 cô lập: thu phiếu của học viên này không đổi phiếu và sổ của học viên khác; mã thanh toán khác nhau"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-001 thu đúng mã, đúng tiền > S-001 hai giao dịch khác nhau gạch hai phiếu → hai credit bank_tx có source_ref khác nhau, không null"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-001 thu đúng mã, đúng tiền > S-001 đường chính: đúng mã + đúng số tiền → 200 {success:true} JSON < 30 s, một credit, phiếu paid, số dư 0"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 already_paid ca phiếu đã hủy: mã của phiếu void → already_paid, sổ không có credit, số dư giữ 0"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 already_paid: mã đúng nhưng phiếu đã thu → mục lệch already_paid, sổ vẫn đúng một credit"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 cùng một mã lặp lại hai lần (một viết hoa, một viết thường) chỉ tính một mã → đúng tiền thì vẫn gạch nợ, không phải multiple_codes"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 invalid_payload ca biên sai kiểu: transferAmount là chuỗi chữ → 400 invalid_payload, phiếu không đổi"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 invalid_payload ca biên transferAmount = 0 → 400 invalid_payload, phiếu không đổi"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 invalid_payload ca biên transferAmount số thực (1800000.5) → 400 invalid_payload, phiếu không đổi"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 invalid_payload ca biên transferAmount âm (−1.800.000) → 400 invalid_payload, phiếu không đổi"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 invalid_payload thiếu id giao dịch (chữ ký đúng) → 400 invalid_payload, phiếu không đổi"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 invalid_payload: thiếu transferAmount (chữ ký đúng) → 400 invalid_payload, phiếu không đổi"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 multiple_codes: nội dung có hai mã khác nhau, 3.600.000 → mục lệch multiple_codes, cả hai phiếu và sổ giữ nguyên"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 no_code ca biên rỗng: nội dung rỗng → no_code, phiếu và sổ giữ nguyên"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 no_code ca biên trường code: nội dung không có mã nhưng trường code của SePay là mã phiếu đúng → vẫn no_code (không tin trường code)"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 no_code: nội dung 'hoc phi be An' không có mã → mục lệch no_code, phiếu và sổ giữ nguyên"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 overpaid: đúng mã nhưng thừa tiền (2.000.000 > 1.800.000) → mục lệch overpaid, phiếu và sổ giữ nguyên"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 thứ tự lý do: hai mã khác nhau trong đó một phiếu đã thu và số tiền không khớp → multiple_codes (đứng trước already_paid/underpaid)"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 thứ tự lý do: phiếu đã hủy và số tiền thừa (2.000.000) → already_paid (đứng trước overpaid)"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 thứ tự lý do: phiếu đã thu và số tiền thiếu (1.500.000) → already_paid (đứng trước underpaid)"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 tiền ra: transferType out → 200 {success:true}, không mục lệch, phiếu và sổ giữ nguyên"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 underpaid: đúng mã nhưng thiếu tiền (1.500.000 < 1.800.000) → mục lệch underpaid, phiếu và sổ giữ nguyên, webhook 200"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 unknown_code ca biên ký tự kiểm: mã thật bị đổi đúng ký tự cuối (sai số kiểm) → unknown_code, không gạch nhầm phiếu gốc"
+          ],
+          [
+            "test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts",
+            "S-002 giao dịch lệch (Scenario Outline) > S-002 unknown_code: HP0000000 → mục lệch unknown_code, không phiếu nào bị gạch"
+          ]
+        ],
+        "test/acceptance/S-003-luat-hoc-phi.test.ts": [
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 ca biên giảm số tiền lớn hơn cơ sở (2.000.000 > 1.800.000) → kết quả <0 đưa về 0 → không sinh phiếu, tính vào skipped"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 ca biên giảm đúng 100% (tổng bằng 100, không vượt) được chấp nhận → không sinh phiếu 0 đồng"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 ca biên số lẻ hai giảm giá: 1.000.001 giảm 10% + 5% cộng dồn 15% = 1.000.001 − floor(150.000,15) = 850.001"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 ca biên số lẻ với tỉ lệ buổi: 1.800.001 × 3/8 = 675.000,375 → 675.000 rồi giảm 33% = 675.000 − floor(222.750) = 452.250"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 ca biên số lẻ: 1.000.001 giảm 10% = 1.000.001 − floor(100.000,1) = 900.001 (áp phần trăm một lần, làm tròn phần giảm xuống)"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 giảm 100% → không sinh phiếu 0 đồng, báo cáo ghi nhận bỏ qua, sổ không có bút toán"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 giảm anh chị em 10% trên 1.800.000 → 1.620.000"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 hai giảm giá phần trăm 10% + 5% cộng dồn thành 15% → 1.530.000"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 học bổng 500.000 + giảm 10% → 1.120.000 (trừ phần trăm trước, trừ số tiền sau)"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 thứ tự tính: tỉ lệ buổi còn lại trước (900.000), giảm 10% sau → 810.000"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 tạo giảm giá không hợp lệ: tổng phần trăm > 100 (60% + 50%) → 422 invalid_input, giảm giá bị từ chối không ảnh hưởng số tiền phiếu"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 giảm giá > S-003 tạo giảm giá không hợp lệ: value âm → 422 invalid_input; value không nguyên (10,5) → 422 invalid_input"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 luật theo khoá > S-003 ca biên khoá ghi danh giữa tháng: start_date 2027-01-16 vẫn thu đủ 5.400.000 (không tính theo buổi còn lại)"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 luật theo khoá > S-003 khoá có giảm 10% → 4.860.000 ở kỳ đầu"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 luật theo khoá > S-003 theo khoá 5.400.000 (3 tháng): kỳ đầu 5.400.000, các kỳ sau không sinh phiếu"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 luật theo tháng > S-003 ca biên buổi trùng ngày bắt đầu: start_date đúng ngày buổi cuối 2027-01-26 (còn 1/8) → 225.000"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 luật theo tháng > S-003 ca biên không còn buổi nào (start_date sau buổi cuối) → cơ sở 0 → không sinh phiếu"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 luật theo tháng > S-003 ca biên làm tròn xuống: 1.000.000 × 3/7 buổi = 428.571,43 → 428.571 (số nguyên đồng)"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 luật theo tháng > S-003 ca biên ngày đầu kỳ: start_date 2027-01-01 (còn 8/8 buổi) → 1.800.000"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 luật theo tháng > S-003 ghi danh từ 16/01 (8 buổi, còn 4 buổi) → 900.000 tính theo buổi còn lại"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 luật theo tháng > S-003 kỳ sau tháng ghi danh: ghi danh từ 16/01 nhưng kỳ 2027-02 tính đủ 1.800.000"
+          ],
+          [
+            "test/acceptance/S-003-luat-hoc-phi.test.ts",
+            "S-003 luật theo tháng > S-003 theo tháng 1.800.000, ghi danh cả tháng (bắt đầu từ trước kỳ) → 1.800.000"
+          ]
+        ],
+        "test/acceptance/S-004-sinh-lai-cung-ky.test.ts": [
+          [
+            "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+            "S-004 sinh lại cùng kỳ > S-004 ca biên ghi danh chưa bắt đầu: start_date sau kỳ (2027-02-10) thì kỳ 2027-01 không sinh phiếu và không tính vào số tạo"
+          ],
+          [
+            "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+            "S-004 sinh lại cùng kỳ > S-004 chạy lần đầu tạo 3 phiếu, chạy lại cùng kỳ → tạo 0 bỏ qua 3, vẫn đúng 3 phiếu và mỗi học viên một ghi nợ"
+          ],
+          [
+            "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+            "S-004 sinh lại cùng kỳ > S-004 gọi song song 8 lần cùng kỳ cùng lớp → đúng 1 phiếu mỗi học viên, tổng số tạo bằng số học viên"
+          ],
+          [
+            "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+            "S-004 sinh lại cùng kỳ > S-004 gọi song song hai lần cùng kỳ cùng lớp → tổng đã tạo = số học viên, không phiếu trùng, mỗi học viên một ghi nợ"
+          ],
+          [
+            "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+            "S-004 sinh lại cùng kỳ > S-004 học viên ghi danh sau lần chạy trước được tạo phiếu; người cũ không bị tạo lại → tạo 1 bỏ qua 3"
+          ],
+          [
+            "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+            "S-004 sinh lại cùng kỳ > S-004 kỳ khác là kỳ mới: sinh 2027-02 sau khi đã sinh 2027-01 → tạo đủ phiếu kỳ mới, phiếu kỳ cũ giữ nguyên"
+          ],
+          [
+            "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+            "S-004 sinh lại cùng kỳ > S-004 period sai định dạng (2027-13, 2027/01, rỗng) → 422 invalid_input, không tạo phiếu nào"
+          ],
+          [
+            "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+            "S-004 sinh lại cùng kỳ > S-004 phiếu đã hủy (void) vẫn chiếm chỗ của (ghi danh, kỳ): sinh lại cùng kỳ → bỏ qua, không tạo phiếu mới, sổ không thêm ghi nợ"
+          ],
+          [
+            "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+            "S-004 sinh lại cùng kỳ > S-004 phạm vi class_id: chỉ lớp được chỉ định được sinh, lớp khác chưa có phiếu"
+          ],
+          [
+            "test/acceptance/S-004-sinh-lai-cung-ky.test.ts",
+            "S-004 sinh lại cùng kỳ > S-004 song song không chỉ định lớp: hai lần gọi toàn trung tâm cùng lúc vẫn không tạo phiếu trùng"
+          ]
+        ],
+        "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts": [
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 ca đúng đối chứng (không phải luôn từ chối) > S-005 ca biên thân dài nhưng dưới 64 KiB (khoảng 60.000 byte), ký đúng → 200"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 ca đúng đối chứng (không phải luôn từ chối) > S-005 ca biên timestamp lệch 290 s (trong ngưỡng 300 s), ký đúng với timestamp đó → 200"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 ca đúng đối chứng (không phải luôn từ chối) > S-005 chữ ký tính trên byte UTF-8 có dấu tiếng Việt trong thân → 200"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 ca đúng đối chứng (không phải luôn từ chối) > S-005 chữ ký tính trên đúng byte raw body có định dạng riêng (thụt lề, xuống dòng cuối) → 200"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 ca đúng đối chứng (không phải luôn từ chối) > S-005 chữ ký đúng trên raw body + timestamp hiện tại → 200 {success:true} và giao dịch được gạch nợ"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 ranh giới đúng 64 KiB (65.536 byte) > S-005 ca biên thân 65.537 byte (vượt 64 KiB đúng 1 byte), ký đúng → 413 payload_too_large, không lưu gì; bản gọn cùng id sau đó xử lý bình thường"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 ranh giới đúng 64 KiB (65.536 byte) > S-005 ca biên thân đúng 65.536 byte (= 64 KiB, không vượt), ký đúng → 200 {success:true} và giao dịch được gạch nợ"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 thân quá lớn > S-005 thân > 64 KiB (khoảng 70.000 byte), ký đúng → 413 payload_too_large, không lưu gì; bản gọn cùng id sau đó xử lý bình thường"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 ca biên chữ ký chỉ sai đúng ký tự hex cuối → 401, không lưu gì"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 ca biên timestamp lệch 310 s (vừa quá ngưỡng 300 s), ký đúng → 401, không lưu gì"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 chữ ký của timestamp cũ ghép với timestamp mới trong header (replay đổi header) → 401, không lưu gì"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 chữ ký sai (ký bằng secret khác) → 401 {error:unauthorized}, không lưu gì"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 chữ ký tính trên thân gốc nhưng thân gửi đi bị đổi một byte (đổi số tiền) → 401, không lưu gì"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 chữ ký đúng nhưng tính trên body đã parse lại (JSON gọn) trong khi byte gửi đi có thụt lề → 401, không lưu gì"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 thiếu cả hai header → 401 {error:unauthorized}, không lưu gì"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 thiếu header X-SePay-Signature → 401 {error:unauthorized}, không lưu gì; gửi lại đúng chữ ký thì xử lý đúng một lần"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 thiếu header X-SePay-Timestamp → 401 {error:unauthorized}, không lưu gì"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 timestamp lệch quá khứ 600 s (ký đúng với timestamp đó) → 401, không lưu gì"
+          ],
+          [
+            "test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts",
+            "S-005 từ chối 401, không lưu gì, không lộ lý do > S-005 timestamp lệch tương lai 600 s (ký đúng với timestamp đó) → 401, không lưu gì"
+          ]
+        ],
+        "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts": [
+          [
+            "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts",
+            "S-006 gửi lại cùng id (retry) > S-006 admin phát lại sau khi kế toán đã gán tay giao dịch lệch → vẫn 200 {success:true}, không thêm credit, mục lệch vẫn là assigned"
+          ],
+          [
+            "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts",
+            "S-006 gửi lại cùng id (retry) > S-006 ca biên cùng id nhưng thân khác (số tiền khác, nội dung khác) → vẫn 200 {success:true}, không xử lý lại, không thêm credit hay mục lệch"
+          ],
+          [
+            "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts",
+            "S-006 gửi lại cùng id (retry) > S-006 giao dịch id 92704 đã xử lý, SePay gửi lại 3 lần → mọi lần 200 {success:true}, sổ vẫn đúng một credit, số dư 0"
+          ],
+          [
+            "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts",
+            "S-006 gửi lại cùng id (retry) > S-006 giao dịch lệch gửi lại nhiều lần cùng id → chỉ một mục lệch, các lần sau vẫn 200 {success:true}"
+          ],
+          [
+            "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts",
+            "S-006 đồng thời > S-006 hai giao dịch khác id cùng một phiếu gửi đồng thời → phiếu chỉ đóng một lần (một credit), giao dịch còn lại thành already_paid"
+          ],
+          [
+            "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts",
+            "S-006 đồng thời > S-006 mười yêu cầu cùng id tới đồng thời → tất cả 200 {success:true}, đúng một credit, phiếu paid"
+          ],
+          [
+            "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts",
+            "S-006 đồng thời > S-006 mười yêu cầu đồng thời cùng id cho giao dịch lệch → chỉ một mục lệch mở, sổ không đổi"
+          ],
+          [
+            "test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts",
+            "S-006 đồng thời > S-006 nhiều giao dịch khác id đồng thời cho nhiều phiếu khác nhau → mỗi phiếu đúng một credit, không lẫn"
+          ]
+        ],
+        "test/acceptance/S-007-phan-quyen.test.ts": [
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 giáo viên và phụ huynh bị chặn thao tác kế toán (403) > S-007 giáo viên G được phân công dạy lớp (hồ sơ POST /v1/teachers gắn user_id của tài khoản teacher) vẫn không xem được sổ công nợ học viên của lớp → 403"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 giáo viên và phụ huynh bị chặn thao tác kế toán (403) > S-007 giáo viên gọi API gán tay giao dịch lệch → 403, mục lệch vẫn mở, phiếu vẫn chưa thu, sổ không đổi"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 giáo viên và phụ huynh bị chặn thao tác kế toán (403) > S-007 giáo viên và phụ huynh không nhập sao kê → 403"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 giáo viên và phụ huynh bị chặn thao tác kế toán (403) > S-007 giáo viên và phụ huynh không sinh/xem/hủy phiếu → 403, phiếu không bị hủy"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 giáo viên và phụ huynh bị chặn thao tác kế toán (403) > S-007 giáo viên và phụ huynh không xem danh sách lệch, không xử lý lệch (resolve), không đối soát → 403"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 giáo viên và phụ huynh bị chặn thao tác kế toán (403) > S-007 giáo viên xem sổ công nợ → 403"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 giáo viên và phụ huynh bị chặn thao tác kế toán (403) > S-007 kế toán không được thiết lập dữ liệu (tạo học viên, cơ sở) → 403"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 giáo viên và phụ huynh bị chặn thao tác kế toán (403) > S-007 phụ huynh gọi gán tay → 403, sổ không đổi"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 hồ sơ giáo viên và teacher_id của lớp (hợp đồng §3) > S-007 gắn hồ sơ giáo viên lần hai cho cùng user_id → 409 conflict; hồ sơ đầu vẫn dùng được làm teacher_id của lớp"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 hồ sơ giáo viên và teacher_id của lớp (hợp đồng §3) > S-007 hồ sơ giáo viên không gắn tài khoản (không có user_id) → 201 {id}"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 hồ sơ giáo viên và teacher_id của lớp (hợp đồng §3) > S-007 kế toán, giáo viên, phụ huynh không tạo được hồ sơ giáo viên → 403"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 hồ sơ giáo viên và teacher_id của lớp (hợp đồng §3) > S-007 teacher_id là UUID không tồn tại → 404 not_found; không phải UUID → 422 invalid_input"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 hồ sơ giáo viên và teacher_id của lớp (hợp đồng §3) > S-007 teacher_id là hồ sơ giáo viên của trung tâm khác → 404 not_found (không lộ tồn tại)"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 hồ sơ giáo viên và teacher_id của lớp (hợp đồng §3) > S-007 teacher_id là id của POST /v1/users (không phải hồ sơ giáo viên) → 404 not_found; teacher_id của POST /v1/teachers → 201"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 hồ sơ giáo viên và teacher_id của lớp (hợp đồng §3) > S-007 tạo hồ sơ giáo viên với user_id của tài khoản không phải teacher (accountant, parent) → 422 invalid_input"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 hồ sơ giáo viên và teacher_id của lớp (hợp đồng §3) > S-007 tạo hồ sơ giáo viên với user_id không tồn tại hoặc là giáo viên của trung tâm khác → 422 invalid_input"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 kế toán và quản lý được phép > S-007 kế toán xem danh sách lệch và gán tay được → 200 {status:assigned}, sổ ghi credit nguồn manual"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 kế toán và quản lý được phép > S-007 kế toán xem sổ mọi học viên, kể cả học viên ở cơ sở khác trong cùng trung tâm → 200"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 phụ huynh xem sổ công nợ > S-007 ca biên liên kết sau: P chưa liên kết với Chi → 404; sau khi quản lý liên kết → 200"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 phụ huynh xem sổ công nợ > S-007 phụ huynh P xem sổ của con mình (An) → 200 với số dư và bút toán ghi nợ"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 phụ huynh xem sổ công nợ > S-007 phụ huynh P xem sổ của học viên Bình (không phải con) → 404 not_found, giống hệt học viên không tồn tại (không lộ tồn tại)"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 phụ huynh xem sổ công nợ > S-007 thiếu token → 401; token sai → 401"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 phụ huynh xem sổ công nợ > S-007 đối xứng: phụ huynh Q thấy Bình nhưng không thấy An (404)"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 trung tâm khác không thấy gì (404) > S-007 danh sách phiếu, danh sách lệch và đối soát của trung tâm B không chứa dữ liệu của A"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 trung tâm khác không thấy gì (404) > S-007 kế toán trung tâm B gán tay mục lệch của trung tâm A vào phiếu A → 404, mục lệch A vẫn mở, sổ A không đổi"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 trung tâm khác không thấy gì (404) > S-007 liệt kê phiếu theo student_id của trung tâm khác → 200 {items:[]} (không lộ tồn tại)"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 trung tâm khác không thấy gì (404) > S-007 quản lý trung tâm B hủy phiếu của trung tâm A → 404, phiếu A vẫn chưa thu"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 trung tâm khác không thấy gì (404) > S-007 quản lý và kế toán trung tâm B xem sổ học viên của trung tâm A → 404 not_found"
+          ],
+          [
+            "test/acceptance/S-007-phan-quyen.test.ts",
+            "S-007 trung tâm khác không thấy gì (404) > S-007 webhook tới tài khoản của trung tâm B mang mã phiếu của A → không gạch phiếu A; B ghi mục lệch unknown_code"
+          ]
+        ],
+        "test/acceptance/S-008-doi-soat-ngay.test.ts": [
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 báo cáo đối soát ngày > S-008 ca biên múi giờ: giao dịch 23:59:30 giờ VN chỉ thuộc ngày 2027-01-12, 00:00:00 giờ VN thuộc ngày 2027-01-13"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 báo cáo đối soát ngày > S-008 ngày 2027-01-05 nhiều loại giao dịch (kể cả 23:59:30 và 00:00:00 giờ VN): tổng vào = tự gạch + gán tay + lệch mở + xử lý khác, khớp từng đồng"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 báo cáo đối soát ngày > S-008 ngày 2027-01-15 có 40 giao dịch tiền vào (10 tự gạch + 30 lệch) gửi theo lô song song: tổng vào = tổng bốn khoản, đúng từng đồng"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 báo cáo đối soát ngày > S-008 ngày không có giao dịch → mọi khoản 0, chưa khoá, đúng định dạng"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 chốt ngày > S-008 ca biên giờ VN: giao dịch 23:59:30 ngày D bị khoá cùng ngày D, nhưng giao dịch 00:00:00 ngày D+1 vẫn gán được"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 chốt ngày > S-008 chốt ngày hôm nay (giờ VN) → 200 {locked:true}; báo cáo locked=true"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 chốt ngày > S-008 chốt ngày sai định dạng → 422 invalid_input; giáo viên chốt ngày tương lai → 403 (kiểm quyền trước kiểm đầu vào), ngày vẫn chưa khoá"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 chốt ngày > S-008 close ngày → 200 {locked:true}; báo cáo locked=true với số liệu không đổi"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 chốt ngày > S-008 kế toán chốt ngày được → 200 {locked:true}"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 chốt ngày > S-008 kế toán chốt ngày ở tương lai (30 ngày tới, và ngày mai giờ VN) → 422 invalid_input, ngày vẫn chưa khoá"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 chốt ngày > S-008 phụ huynh và giáo viên không chốt được ngày → 403, ngày vẫn chưa khoá"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 chốt ngày > S-008 resolve mục lệch của ngày đã khoá → 409 period_locked, mục lệch vẫn mở, báo cáo không đổi"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 chốt ngày > S-008 đã chốt ngày thì assign mục lệch của ngày đó → 409 period_locked, mục lệch vẫn mở, sổ và báo cáo không đổi; ngày khác vẫn gán được"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 gán tay và xử lý lệch (hợp đồng §8.6) > S-008 gán lại mục lệch đã assigned → 409 invalid_state, không thêm credit thứ hai"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 gán tay và xử lý lệch (hợp đồng §8.6) > S-008 gán mục lệch đã resolve (ignored) → 409 invalid_state, sổ không đổi"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 gán tay và xử lý lệch (hợp đồng §8.6) > S-008 gán tay thiếu tiền (1.500.000 vào phiếu 1.800.000) → credit 1.500.000, phiếu vẫn unpaid, nợ 300.000; gán thêm 300.000 thì phiếu paid, số dư 0"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 gán tay và xử lý lệch (hợp đồng §8.6) > S-008 gán tay thừa tiền (2.000.000 vào phiếu 1.800.000) → credit đúng số tiền giao dịch, phiếu paid, số dư −200.000"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 gán tay và xử lý lệch (hợp đồng §8.6) > S-008 gán tay vào phiếu đã hủy (void) → 409 invalid_state, mục lệch vẫn mở, sổ không có credit"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 gán tay và xử lý lệch (hợp đồng §8.6) > S-008 gán tay vào phiếu đã paid → 409 invalid_state, mục lệch vẫn mở, sổ không thêm credit"
+          ],
+          [
+            "test/acceptance/S-008-doi-soat-ngay.test.ts",
+            "S-008 gán tay và xử lý lệch (hợp đồng §8.6) > S-008 gán tay đủ tiền (no_code 1.800.000) → 200 {assigned}, credit nguồn manual có source_ref = id mục lệch, phiếu paid, số dư 0; danh sách không lọc status thấy mục assigned"
+          ]
+        ],
+        "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts": [
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 nhập sao kê bù giao dịch lỡ > S-009 ca biên cùng ngày khác giờ: webhook đã vào lúc 10:00:00, sao kê cùng reference_code + số tiền lúc 18:30:00 cùng ngày VN → bỏ qua"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 nhập sao kê bù giao dịch lỡ > S-009 ca biên khác ngày: cùng reference_code + số tiền nhưng ngày VN khác thì không phải trùng → dòng được tạo, đi qua bộ khớp (phiếu đã thu → already_paid, gắn cờ)"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 nhập sao kê bù giao dịch lỡ > S-009 ca biên múi giờ: dòng sao kê 23:59:30 giờ VN ngày 2027-02-03 được tính vào đối soát ngày 2027-02-03 (không phải ngày 04)"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 nhập sao kê bù giao dịch lỡ > S-009 dòng sao kê đi qua cùng bộ khớp: thiếu tiền → mục lệch underpaid, phiếu và sổ giữ nguyên"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 nhập sao kê bù giao dịch lỡ > S-009 giao dịch FT27005ABC bị lỡ webhook, nhập sao kê → 200 tạo 1 bỏ qua 0 gắn cờ 0; phiếu paid, sổ đúng một credit, số dư 0"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 nhập sao kê bù giao dịch lỡ > S-009 giao dịch đã vào qua webhook rồi mới nhập sao kê (cùng reference_code, số tiền, ngày giờ VN) → bỏ qua, không credit thứ hai"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 nhập sao kê bù giao dịch lỡ > S-009 lô sao kê hỗn hợp (một dòng khớp, một dòng không mã, một dòng đã nhập) → dòng khớp gạch nợ, dòng không mã thành lệch no_code, dòng trùng bỏ qua"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 nhập sao kê bù giao dịch lỡ > S-009 nhập lại đúng sao kê đó lần hai → bỏ qua (created 0, skipped 1), sổ vẫn đúng một credit"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 nhập sao kê bù giao dịch lỡ > S-009 phân quyền nhập sao kê: thiếu token → 401, giáo viên → 403, kế toán → 200"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 webhook phát lại muộn sau khi đã bù từ sao kê > S-009 dòng sao kê trước đó chỉ thành mục lệch (không mã), webhook muộn cùng reference_code mang mã đúng → không credit, phiếu vẫn chưa thu, mục possible_duplicate"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 webhook phát lại muộn sau khi đã bù từ sao kê > S-009 sao kê đã gạch nợ rồi webhook FT… về muộn (id khác, cùng reference_code + số tiền + ngày) → 200 {success:true}, không credit thứ hai, mục lệch possible_duplicate"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 webhook phát lại muộn sau khi đã bù từ sao kê > S-009 webhook muộn gửi lại nhiều lần (cùng id) → vẫn chỉ một mục possible_duplicate và không credit nào thêm"
+          ],
+          [
+            "test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts",
+            "S-009 webhook phát lại muộn sau khi đã bù từ sao kê > S-009 đối chứng: webhook khác reference_code với dòng đã nhập (giao dịch khác thật sự) không bị coi là trùng → được xử lý bình thường"
+          ]
+        ]
+      },
+      "author": "acceptance-author",
+      "session": "1797418a-0ec5-4949-af54-7b2b817fda30",
+      "locked_at": "2026-12-07T07:19:14+00:00",
+      "head": "37dd57ef23dfa76832fb32d6f4f36368785e0110",
+      "existing": "D-019",
+      "decisions_at_lock": [
+        "D-001",
+        "D-002",
+        "D-003",
+        "D-004",
+        "D-005",
+        "D-006",
+        "D-007",
+        "D-008",
+        "D-009",
+        "D-010",
+        "D-011",
+        "D-012",
+        "D-013",
+        "D-014",
+        "D-015",
+        "D-016",
+        "D-017",
+        "D-018",
+        "D-019",
+        "D-020"
+      ]
+    }
+  ],
+  "events": [
+    {
+      "event": "lock",
+      "lock": "A-001",
+      "at": "2026-12-07T07:19:14+00:00",
+      "by": "acceptance-author",
+      "decision": "D-019",
+      "reviewer": null,
+      "why": null,
+      "previous": null
+    }
+  ]
+}
