@@ -36,3 +36,5 @@ Trên starter đã scaffold, `python3 tests_e2e/pack_preview.py --ui-matrix THU_
 
 ## Cổng phụ huynh (T-020)
 `tests_e2e/pack_parent.py`: phụ huynh trên 360 px thấy khoản cần đóng, mã thanh toán và mã VietQR (khi tài khoản nhận tiền có `bank_bin`), chuyển khoản đúng mã qua webhook ký → phiên mới thấy hết nợ; axe ở cả hai trạng thái. Chạy riêng: `python3 tests_e2e/pack_parent.py --origin … --email … --password … --secret … --account 0011223344`. Mã QR đã được giải mã độc lập bằng OpenCV từ ảnh chụp trình duyệt (xem test/qr.test.ts).
+
+`tests_e2e/pack_payroll.py`: lương giáo viên (T-019) trên 360 px — quản lý thấy cảnh báo buổi chưa có đơn giá, khai đơn giá, thêm phụ cấp, khoá kỳ; sau khoá công của tháng không bỏ xác nhận được (409 `period_locked`); giáo viên chỉ thấy phiếu của mình ở kỳ đã khoá; axe ở các màn này. Mỗi lần chạy dùng một tháng quá khứ chưa khoá nên chạy lặp được. Chạy riêng: `python3 tests_e2e/pack_payroll.py --origin … --email … --password …`.

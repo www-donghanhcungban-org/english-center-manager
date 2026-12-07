@@ -189,6 +189,43 @@ export interface Database {
     created_at: Generated<Date>;
   };
   class_sessions: { class_id: string; tenant_id: Generated<string>; session_date: string };
+  teacher_rates: {
+    tenant_id: Generated<string>;
+    teacher_id: string;
+    effective_from: string;
+    rate_vnd: number;
+    created_by: string;
+    created_at: Generated<Date>;
+  };
+  payroll_adjustments: {
+    id: Generated<string>;
+    tenant_id: Generated<string>;
+    period: string;
+    teacher_id: string;
+    kind: "allowance" | "deduction";
+    label: string;
+    amount_vnd: number;
+    created_by: string;
+    created_at: Generated<Date>;
+  };
+  payroll_periods: {
+    tenant_id: Generated<string>;
+    period: string;
+    locked_at: Generated<Date>;
+    locked_by: string;
+  };
+  payroll_lines: {
+    tenant_id: Generated<string>;
+    period: string;
+    teacher_id: string;
+    teacher_name: string;
+    sessions: number;
+    base_vnd: number;
+    allowance_vnd: number;
+    deduction_vnd: number;
+    net_vnd: number;
+    detail: unknown;
+  };
   teaching_records: {
     tenant_id: Generated<string>;
     class_id: string;

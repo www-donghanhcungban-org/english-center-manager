@@ -10,6 +10,7 @@ const MENUS = {
     "classes",
     "attendance",
     "timesheet",
+    "payroll",
     "invoices",
     "receivables",
     "exceptions",
@@ -19,7 +20,7 @@ const MENUS = {
     "users",
   ],
   accountant: ["invoices", "receivables", "exceptions", "reconcile", "students", "classes"],
-  teacher: ["attendance", "timesheet", "classes", "students"],
+  teacher: ["attendance", "timesheet", "payroll", "classes", "students"],
   parent: ["students", "ledger"],
 };
 const ROLE_LABEL = { manager: "Quản lý", accountant: "Kế toán", teacher: "Giáo viên", parent: "Phụ huynh" };
@@ -33,6 +34,7 @@ const TITLES = {
   classes: { manager: "Lớp học", accountant: "Lớp học", teacher: "Lớp của tôi", parent: "Lớp của con" },
   attendance: { manager: "Điểm danh", teacher: "Điểm danh" },
   timesheet: { manager: "Chấm công", teacher: "Công của tôi" },
+  payroll: { manager: "Lương", teacher: "Phiếu lương" },
   invoices: { manager: "Phiếu học phí", accountant: "Phiếu học phí" },
   receivables: { manager: "Công nợ", accountant: "Công nợ" },
   exceptions: { manager: "Giao dịch lệch", accountant: "Giao dịch lệch" },
@@ -52,7 +54,7 @@ const ERRORS = {
   invalid_csv: "Tệp CSV không đọc được hoặc thiếu cột full_name, birth_date.",
   too_many_rows: "Tệp quá dài (tối đa 2000 dòng).",
   invalid_state: "Thao tác không phù hợp với trạng thái hiện tại.",
-  period_locked: "Ngày này đã khoá. Không sửa được số liệu của ngày đã khoá.",
+  period_locked: "Kỳ hoặc ngày này đã khoá. Không sửa được số liệu đã khoá.",
   conflict: "Dữ liệu đã tồn tại.",
   email_taken: "Email đã được dùng.",
   busy: "Dịch vụ đang bận. Vui lòng thử lại sau.",
@@ -915,6 +917,266 @@ const VIEWS = {
         ),
       );
     }
+  },
+
+  async payroll(view) {
+    const vnToday = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
+    const lastMonth = new Date(Date.UTC(Number(vnToday.slice(0, 4)), Number(vnToday.slice(5, 7)) - 2, 1))
+      .toISOString()
+      .slice(0, 7);
+    const month = sessionStorage.getItem("pay-month") || lastMonth;
+    const isManager = me.role === "manager";
+    const form = el("form", { class: "card", method: "get" }, el("h2", { text: "Tháng" }));
+    const [ml, monthInput] = field("pay-month", "Tháng tính lương", {
+      attrs: { type: "month", value: month, required: "" },
+    });
+    form.append(ml, monthInput, el("button", { type: "submit", text: "Xem" }));
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sessionStorage.setItem("pay-month", $("pay-month").value);
+      guarded(() => show("payroll"), "Đang tải…").then(() => report(""));
+    });
+    view.append(form);
+    let pay;
+    try {
+      pay = await api(`/v1/payroll/${month}`);
+    } catch (err) {
+      if (!isManager && err.code === "not_found") {
+        view.append(
+          el("div", { class: "card" }, el("p", { class: "muted", text: "Tháng này chưa chốt lương." })),
+        );
+        return;
+      }
+      throw err;
+    }
+    const locked = pay.status === "locked";
+    view.append(
+      el(
+        "div",
+        { class: "card" },
+        el("h2", { text: `Lương tháng ${month}` }),
+        el("p", {
+          class: locked ? "" : "muted",
+          text: locked
+            ? `Đã khoá lúc ${new Date(pay.locked_at).toLocaleString("vi-VN")}. Số liệu không đổi được nữa.`
+            : "Bản nháp: tính lại theo công đã xác nhận mỗi lần xem.",
+        }),
+        isManager ? el("p", { text: `Tổng thực lĩnh: ${money(pay.total_net_vnd)}` }) : "",
+      ),
+    );
+    if (pay.items.length === 0) {
+      view.append(
+        el(
+          "div",
+          { class: "card" },
+          el("p", { class: "muted", text: "Chưa có buổi dạy nào được tính công." }),
+        ),
+      );
+    }
+    for (const i of pay.items) {
+      const card = el(
+        "div",
+        { class: "card" },
+        el("h2", { text: `${i.teacher_name}: ${money(i.net_vnd)}` }),
+        table(
+          ["Buổi dạy", "Lương buổi", "Phụ cấp", "Khấu trừ", "Thực lĩnh"],
+          [[i.sessions, money(i.base_vnd), money(i.allowance_vnd), money(i.deduction_vnd), money(i.net_vnd)]],
+          "",
+        ),
+      );
+      if (i.unpriced_sessions > 0) {
+        card.append(
+          el("p", {
+            class: "warn",
+            role: "alert",
+            text: `${i.unpriced_sessions} buổi chưa có đơn giá. Hãy khai đơn giá trước khi khoá kỳ.`,
+          }),
+        );
+      }
+      if (i.net_vnd < 0) {
+        card.append(
+          el("p", { class: "warn", role: "alert", text: "Thực lĩnh đang âm. Hãy kiểm tra khấu trừ." }),
+        );
+      }
+      if (i.adjustments.length > 0) {
+        card.append(
+          table(
+            isManager && !locked ? ["Khoản", "Nội dung", "Số tiền", ""] : ["Khoản", "Nội dung", "Số tiền"],
+            i.adjustments.map((a) => {
+              const cells = [a.kind === "allowance" ? "Phụ cấp" : "Khấu trừ", a.label, money(a.amount_vnd)];
+              if (!isManager || locked) return cells;
+              return [
+                ...cells,
+                el("button", {
+                  type: "button",
+                  class: "quiet",
+                  text: "Gỡ",
+                  "aria-label": `Gỡ khoản ${a.label} của ${i.teacher_name}`,
+                  onclick: () =>
+                    guarded(async () => {
+                      await api(`/v1/payroll/${month}/adjustments/${a.id}/remove`, {});
+                      await show("payroll");
+                      report("Đã gỡ khoản.");
+                    }),
+                }),
+              ];
+            }),
+            "",
+          ),
+        );
+      }
+      card.append(
+        el(
+          "details",
+          {},
+          el("summary", { text: "Các buổi đã tính" }),
+          table(
+            ["Ngày", "Lớp", "Đơn giá"],
+            i.detail.map((x) => [
+              x.session_date,
+              x.class_name,
+              x.rate_vnd === null ? "Chưa có đơn giá" : money(x.rate_vnd),
+            ]),
+            "",
+          ),
+        ),
+      );
+      view.append(card);
+    }
+    if (!isManager) return;
+    const teachers = (await api("/v1/teachers")).items.filter((t) => t.active);
+    const options = (select) =>
+      select.append(...teachers.map((t) => el("option", { value: t.id, text: t.full_name })));
+    if (!locked) {
+      const adj = el(
+        "form",
+        { class: "card", method: "post" },
+        el("h2", { text: "Thêm phụ cấp hoặc khấu trừ" }),
+      );
+      const [tl, ts] = field("pa-teacher", "Giáo viên", { tag: "select" });
+      options(ts);
+      const [kl, ks] = field("pa-kind", "Loại", { tag: "select" });
+      ks.append(
+        el("option", { value: "allowance", text: "Phụ cấp" }),
+        el("option", { value: "deduction", text: "Khấu trừ" }),
+      );
+      const [ll, li] = field("pa-label", "Nội dung", { attrs: { required: "", maxlength: "200" } });
+      const [al, ai] = field("pa-amount", "Số tiền (đồng)", {
+        attrs: { type: "number", min: "1", max: "1000000000", step: "1", required: "", inputmode: "numeric" },
+      });
+      adj.append(
+        tl,
+        ts,
+        kl,
+        ks,
+        ll,
+        li,
+        al,
+        ai,
+        el("button", { type: "submit", class: "primary", text: "Thêm khoản" }),
+      );
+      adj.addEventListener("submit", (e) => {
+        e.preventDefault();
+        guarded(async () => {
+          await api(`/v1/payroll/${month}/adjustments`, {
+            teacher_id: ts.value,
+            kind: ks.value,
+            label: li.value.trim(),
+            amount_vnd: Number(ai.value),
+          });
+          await show("payroll");
+          report("Đã thêm khoản.");
+        });
+      });
+      view.append(adj);
+      view.append(
+        el(
+          "div",
+          { class: "card" },
+          el("h2", { text: "Khoá kỳ lương" }),
+          el("p", {
+            class: "muted",
+            text: "Chỉ khoá được tháng đã qua, khi không còn buổi chờ xác nhận công, mọi buổi đều có đơn giá và không ai bị âm. Sau khi khoá không sửa công hay phụ cấp của tháng này nữa.",
+          }),
+          el("button", {
+            type: "button",
+            class: "primary",
+            text: `Khoá lương tháng ${month}`,
+            onclick: () =>
+              guarded(async () => {
+                if (
+                  !confirm(
+                    `Khoá lương tháng ${month}? Sau khi khoá không sửa được công và phụ cấp của tháng này.`,
+                  )
+                )
+                  return;
+                try {
+                  await api(`/v1/payroll/${month}/lock`, {});
+                } catch (err) {
+                  if (err.code === "invalid_state") {
+                    throw new Error(
+                      "Chưa khoá được: kiểm tra tháng đã kết thúc chưa, còn buổi chờ xác nhận công, buổi chưa có đơn giá, lương âm, hoặc tháng không có buổi dạy nào.",
+                    );
+                  }
+                  throw err;
+                }
+                await show("payroll");
+                report("Đã khoá kỳ lương.");
+              }),
+          }),
+        ),
+      );
+    }
+    const rateForm = el(
+      "form",
+      { class: "card", method: "post" },
+      el("h2", { text: "Đơn giá một buổi dạy" }),
+      el("p", {
+        class: "muted",
+        text: "Khai lại cùng ngày áp dụng sẽ thay số tiền (khi chưa có kỳ lương nào từ tháng đó bị khoá).",
+      }),
+    );
+    const [rtl, rts] = field("pr-teacher", "Giáo viên", { tag: "select" });
+    options(rts);
+    const [rl, ri] = field("pr-rate", "Đơn giá (đồng/buổi)", {
+      attrs: { type: "number", min: "1", max: "100000000", step: "1", required: "", inputmode: "numeric" },
+    });
+    const [rfl, rfi] = field("pr-from", "Áp dụng từ ngày", { attrs: { type: "date", required: "" } });
+    rateForm.append(
+      rtl,
+      rts,
+      rl,
+      ri,
+      rfl,
+      rfi,
+      el("button", { type: "submit", class: "primary", text: "Lưu đơn giá" }),
+    );
+    rateForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      guarded(async () => {
+        await api(`/v1/teachers/${rts.value}/rates`, {
+          rate_vnd: Number(ri.value),
+          effective_from: rfi.value,
+        });
+        await show("payroll");
+        report("Đã lưu đơn giá.");
+      });
+    });
+    view.append(rateForm);
+    const history = [];
+    for (const t of teachers) {
+      for (const r of (await api(`/v1/teachers/${t.id}/rates`)).items) {
+        history.push([t.full_name, r.effective_from, money(r.rate_vnd)]);
+      }
+    }
+    view.append(
+      el(
+        "div",
+        { class: "card" },
+        el("h2", { text: "Lịch sử đơn giá" }),
+        table(["Giáo viên", "Từ ngày", "Đơn giá"], history, "Chưa khai đơn giá nào."),
+      ),
+    );
   },
 
   async reconcile(view) {

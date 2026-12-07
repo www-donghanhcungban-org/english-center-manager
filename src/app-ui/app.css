@@ -168,6 +168,12 @@ th {
 .muted {
   color: var(--text-muted);
 }
+.warn {
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-error);
+  border: 1px solid var(--border-error);
+  border-radius: 6px;
+}
 .status {
   min-height: 1.5rem;
   margin-top: 0.5rem;

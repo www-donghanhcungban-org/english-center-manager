@@ -133,4 +133,21 @@ Công = buổi học đã diễn ra mà **quản lý xác nhận** do giáo viê
 1. **Điều kiện xác nhận:** buổi tồn tại (không → 404); không ở tương lai và đã có ít nhất một dòng điểm danh (không → 409 `invalid_state`). Giáo viên mặc định = người được phân công lớp vào `day`; có 0 hoặc ≥ 2 người thì phải gửi `teacher_id` (thiếu → 422 `invalid_input`). `teacher_id` lạ hoặc đã `active:false` → 422.
 2. **Một buổi một bản ghi:** xác nhận lại cùng giáo viên → 200 (lũy đẳng, không đổi gì); khác giáo viên → 409 `invalid_state` — phải `unconfirm` rồi `confirm` lại (dạy thay cũng đi đường này). `unconfirm` buổi chưa xác nhận → 404.
 3. Khoảng `from`–`to` tối đa 93 ngày, sai định dạng/đảo ngược/quá dài → 422. Vai `accountant`, `parent` → 403 mọi endpoint này; `teacher` chỉ được `GET /v1/timesheet`.
-4. Điểm danh vẫn sửa được sau khi xác nhận cho tới khi kỳ lương khoá (T-019).
+4. Điểm danh vẫn sửa được sau khi xác nhận, kể cả sau khi kỳ lương khoá (điểm danh không ảnh hưởng tiền lương; công đã xác nhận mới là đầu vào lương, và khoá của kỳ chặn đổi công — §12).
+
+## 12. Lương giáo viên (F-007, T-019; hợp đồng v3 — thêm)
+Lương tháng = Σ đơn giá của từng buổi đã **xác nhận công** (§11) + phụ cấp − khấu trừ. Đơn giá theo ngày hiệu lực; mô hình mặc định tạm theo D-018 (chờ chủ trung tâm xác nhận, Q-2). Kỳ là tháng `YYYY-MM` (giờ Việt Nam).
+| Method | Path | Mô tả | Thành công |
+|---|---|---|---|
+| POST | `/v1/teachers/{id}/rates` | `manager`: `{"rate_vnd":1..100000000,"effective_from":"YYYY-MM-DD"}` — đơn giá một buổi từ ngày đó; cùng `effective_from` đã có thì thay số tiền | 201 `{"effective_from","rate_vnd"}` (tạo mới) · 200 cùng thân (đã thay hoặc không đổi) |
+| GET | `/v1/teachers/{id}/rates` | `manager`: lịch sử đơn giá, sắp theo ngày hiệu lực | 200 `{"items":[{"effective_from","rate_vnd"}]}` |
+| GET | `/v1/payroll/{period}` | `manager`: bảng lương (bản nháp tính lại mỗi lần, hoặc bản đã khoá); `teacher`: chỉ dòng của mình và chỉ khi kỳ đã khoá | 200 `{"period","status":"draft"\|"locked","locked_at":null\|ts,"total_net_vnd","items":[{"teacher_id","teacher_name","sessions","unpriced_sessions","base_vnd","allowance_vnd","deduction_vnd","net_vnd","adjustments":[{"id","kind","label","amount_vnd"}],"detail":[{"class_id","class_name","session_date","rate_vnd"}]}]}` |
+| POST | `/v1/payroll/{period}/adjustments` | `manager`: `{"teacher_id","kind":"allowance"\|"deduction","label":1..200 ký tự,"amount_vnd":1..1000000000}` | 201 `{"id"}` |
+| POST | `/v1/payroll/{period}/adjustments/{adjId}/remove` | `manager`: gỡ một dòng phụ cấp/khấu trừ | 200 `{"status":"removed"}` |
+| POST | `/v1/payroll/{period}/lock` | `manager`: khoá kỳ, chụp ảnh bất biến | 200 `{"status":"locked","locked_at"}` |
+
+1. **Đơn giá của buổi** = đơn giá có `effective_from` lớn nhất mà ≤ ngày buổi học (ngày hiệu lực dùng giá mới). Buổi chưa có đơn giá nào được đếm ở `unpriced_sessions`, **không tính 0 ngầm**; khai lại **cùng ngày hiệu lực** là sửa số tiền (200) và chỉ được khi chưa có kỳ nào từ tháng của ngày đó trở đi bị khoá (nếu đã → 409 `period_locked`).
+2. **Khoá kỳ:** chỉ kỳ đã trôi qua hết (kỳ ≥ tháng hiện tại → 409 `invalid_state`); từ chối 409 `invalid_state` khi kỳ không có buổi dạy nào, còn buổi **đã điểm danh nhưng chưa xác nhận công** (xem `/v1/timesheet/pending`), còn buổi chưa có đơn giá, hoặc lương ròng của ai đó âm (sửa trước rồi khoá). Khoá lũy đẳng (gọi lại trả `locked_at` cũ). Bản đã khoá chỉ thêm: trigger chặn UPDATE/DELETE/TRUNCATE cả với vai chủ DB.
+3. **Sau khoá**, xác nhận/bỏ xác nhận buổi và thêm/gỡ phụ cấp-khấu trừ của tháng đó trả 409 `period_locked` (cả khi ghi thẳng DB — trigger). Đổi đơn giá sau khoá không làm đổi phiếu đã khoá. Điều chỉnh cho kỳ đã khoá = một dòng phụ cấp/khấu trừ ở kỳ đang mở.
+4. Kỳ sai định dạng/`id` không phải UUID → 404; `teacher_id` của trung tâm khác hoặc không tồn tại → 422. Vai `accountant`, `parent` → 403; `teacher` chỉ được `GET /v1/payroll/{period}` (kỳ nháp → 404).
+
