@@ -128,3 +128,10 @@
 - Chọn: Đơn giá theo buổi theo từng giáo viên có hiệu lực theo ngày (lịch sử, không sửa); lương tháng = Σ buổi đã xác nhận × đơn giá tại ngày buổi + phụ cấp − khấu trừ; kỳ nháp tính tại chỗ, khoá = chụp ảnh bất biến (trigger + chỉ INSERT); sau khoá không đổi buổi/phụ cấp của tháng đó (409 period_locked), điều chỉnh là dòng phụ cấp/khấu trừ ở kỳ mở kế tiếp; từ chối khoá khi có buổi chưa có đơn giá hoặc lương ròng âm
 - Lý do (tiêu chí chất lượng cuối): (1) đúng và an toàn: chỉ một công thức nhỏ, mọi đồng đều truy được về buổi đã xác nhận và đơn giá có hiệu lực; khoá bất biến ở tầng DB nên không sửa lén được kỳ đã trả; từ chối khoá khi thiếu đơn giá hoặc âm là cách hiểu chặt hơn (2) đường lùi: Q-2 trả lời khác (theo giờ/lớp) chỉ cần thêm cột loại đơn giá và đổi hàm tính, dữ liệu công không đổi · (3) giống mẫu khoá ngày đối soát D-014 nên một cách hiểu thống nhất
 - Đường lùi: Thêm loại đơn giá bằng migration mới; bảng teaching_records/payroll_lines giữ nguyên; kỳ đã khoá không sửa được nên đổi luật chỉ áp cho kỳ sau
+
+### D-019 · 2026-12-07T06:36:59+00:00 · Khoá bộ nghiệm thu SPEC-thu-hoc-phi khi mã ứng dụng đã có trước bản hoàn tất của bộ: khoá thế nào để vẫn đáng tin?
+
+- Phương án: (1) Khoá bộ hiện có bằng --existing, ghi rõ lịch sử: bản nháp do tác giả độc lập viết từ SPEC và hợp đồng trước khi có mã; bản hoàn tất sửa theo hợp đồng làm rõ, không sửa theo mã · (2) Viết lại bộ từ đầu bằng tác giả khác, không cho chạy thử trên mã
+- Chọn: Khoá bộ hiện có bằng --existing, ghi rõ lịch sử: bản nháp do tác giả độc lập viết từ SPEC và hợp đồng trước khi có mã; bản hoàn tất sửa theo hợp đồng làm rõ, không sửa theo mã
+- Lý do (tiêu chí chất lượng cuối): (1) đúng và an toàn: bản nháp (commit 7846534) có trước mã lát 2 trở đi; mọi lần sửa sau đều phân xử theo hợp đồng, 3 điểm mơ hồ được làm rõ ở hợp đồng thay vì sửa bài cho khớp mã, và không ca nào bị xoá hay nới assert. (3) viết lại từ đầu tốn công mà không thêm độ tin cậy vì hợp đồng đã được chốt. Bộ chạy 151 ca xanh trên mã hiện tại
+- Đường lùi: acceptance amend kèm D-NNN mới nếu người muốn đổi ca; hoặc giao tác giả khác viết lại và khoá lại
