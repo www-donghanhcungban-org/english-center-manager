@@ -164,11 +164,26 @@
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: chỉ khai mục có lệnh kiểm chạy lại được (P1); mục AI/biểu đồ không áp dụng; người dùng cần xong UI/UX nhanh để quay lại triển khai Vercel
 - Đường lùi: Bỏ scripts/check-ui-ux-guard.ts khỏi pnpm lint và pack_ux khỏi pack_preview; CSS/JS cũ còn trong git (833f9ea)
 
+### D-024 · 2026-12-07T10:16:07+00:00 · Hướng thẩm mỹ cho app-ui (nghiên cứu phông/mẫu dashboard + mockup so sánh)
+
+- Phương án: (1) A: ấm/vàng-nâu, Be Vietnam Pro, giữ sắc thái gần token hiện tại · (2) B: gọn/xanh dương, Inter, mật độ cao kiểu Linear/Stripe/Vercel Geist · (3) Giữ xanh lá hiện tại, chỉ đổi phông + bố cục
+- Chọn: B: gọn/xanh dương, Inter, mật độ cao kiểu Linear/Stripe/Vercel Geist
+- Lý do (tiêu chí chất lượng cuối): Chủ trung tâm chọn trực tiếp sau khi xem 2 mockup Tổng quan render thật (Playwright, 1280px); B đổi tông màu + phông Inter (OFL-1.1, có subset vietnamese kể cả ₫, tabular-nums), mật độ bảng cao hơn, bo góc nhỏ hơn — khớp mẫu Linear/Stripe/Vercel Geist đã tra nguồn 2026-12-07
+- Đường lùi: app.css --root chỉ có token màu/phông; revert = khôi phục token cũ, không đụng HTML/JS
+
+### D-025 · 2026-12-07T10:27:36+00:00 · AUD-HAR-001: ai_attribution rỗng trong xt.yaml nên guard không chặn ghi công AI, trái cam kết ở AGENTS.md/CLAUDE.md — sửa cấu hình khớp tài liệu, hay sửa tài liệu khớp cấu hình?
+
+- Phương án: (1) Đặt ai_attribution: forbid trong xt.yaml — khớp cam kết đã ghi trong AGENTS.md §4/CLAUDE.md · (2) Sửa AGENTS.md/CLAUDE.md bỏ cam kết chặn, ghi nhận trạng thái thật (cho phép ghi công AI)
+- Chọn: Đặt ai_attribution: forbid trong xt.yaml — khớp cam kết đã ghi trong AGENTS.md §4/CLAUDE.md
+- Lý do (tiêu chí chất lượng cuối): Không có D-NNN nào trước đây chủ ý để trống — đây là lệch cấu hình/tài liệu (oversight), không phải quyết định đã có; theo nguyên tắc không nới cấu hình để phát hiện biến mất, sửa cấu hình khớp tài liệu đã công bố đúng hơn là hạ chuẩn tài liệu; repo private nên rủi ro lộ thấp nhưng vẫn nên khớp lời cam kết
+- Đường lùi: đổi ai_attribution về "" trong xt.yaml — một dòng, không ảnh hưởng mã
+
 ### D-026 · 2026-12-07T10:43:06+00:00 · AUD-SEC-001: trung tâm khai số trước (kể cả số dự kiến thuộc trung tâm khác) giữ số ngay, webhook định tuyến mà không chứng minh sở hữu — sửa thế nào?
 
 > Đánh số D-026 (không phải D-024 công cụ tự gán): nhánh này tách từ `main` song song với `fix-ai-attribution-guard`
-> (đã dùng D-024/D-025) và `fix-receivables-partial-credit` (sẽ dùng D-024 khi commit) — đánh số theo thứ tự xuất hiện
-> trong sổ, không theo thứ tự merge thật; mỗi nhánh chỉ thấy sổ tại gốc tách của nó.
+> (đã dùng D-024/D-025) — đánh số theo thứ tự xuất hiện trong sổ tại thời điểm tách nhánh, không theo thứ tự merge
+> thật; mỗi nhánh chỉ thấy sổ tại gốc tách của nó. (`fix-receivables-partial-credit`, PR #21, không cần D-NNN mới —
+> sửa lỗi tính toán thuần, không phải quyết định hở.)
 
 - Phương án: (1) Thêm trạng thái chờ xác minh + webhook chỉ định tuyến khi nội dung chuyển khoản chứa đúng verification_code (tự xác minh qua chính webhook đã ký); thêm DELETE để thu hồi số khai nhầm/khai hớt · (2) Chặn hẳn: chỉ người vận hành (ngoài API công khai) mới gắn được số tài khoản, quản lý không tự khai
 - Chọn: Thêm trạng thái chờ xác minh + webhook chỉ định tuyến khi nội dung chuyển khoản chứa đúng verification_code (tự xác minh qua chính webhook đã ký); thêm DELETE để thu hồi số khai nhầm/khai hớt
