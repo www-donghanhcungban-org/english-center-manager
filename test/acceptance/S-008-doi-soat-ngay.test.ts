@@ -464,7 +464,8 @@ describe("S-008 chốt ngày", () => {
     const teacher = await t.addUser("teacher");
     const parent = await t.addUser("parent");
     const pastDay = vnDayAgo(55); // ngày đã kết thúc: chốt được nếu đủ quyền, nên 403 chỉ do vai trò
-    for (const day of [pastDay, "2027-01-28"]) {
+    const otherDay = vnDayAgo(65); // ngày khác, không trùng bất kỳ offset vnDayAgo nào khác dùng trong file này
+    for (const day of [pastDay, otherDay]) {
       for (const user of [teacher, parent]) {
         const res = await t.closeDay(day, user.token);
         expect(res.status).toBe(403);
