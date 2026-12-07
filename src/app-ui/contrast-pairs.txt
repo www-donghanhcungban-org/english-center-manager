@@ -18,5 +18,8 @@ border-control on surface-card min 3
 border-control on surface-field min 3
 ring-focus on surface-page min 3
 ring-focus on surface-card min 3
+# Tiêu đề bảng (nền notice) và hàng bảng khi rê chuột.
+text-muted on surface-notice
+text-main on surface-quiet-hover
 border-error on surface-error min 3
 primary on surface-notice min 3
