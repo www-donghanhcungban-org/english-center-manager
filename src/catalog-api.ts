@@ -372,6 +372,37 @@ const postEnrollment: Handler = async ({ db }, req, who) => {
   }
 };
 
+// Kết thúc ghi danh (AUD-CODE-002): trước đây không có đường nào đặt end_date/inactive — học viên nghỉ vẫn bị sinh
+// phiếu mỗi kỳ. end_date >= start_date đã có CHECK ở DB (migrations/0006); kiểm lại ở đây để trả 422 thay vì lỗi
+// ràng buộc 23514 không map được. Không tự đổi students.status: một học viên có thể ghi danh nhiều lớp.
+const postEndEnrollment: Handler = async ({ db }, req, who, id) => {
+  requireRole(who, "manager");
+  const enrollmentId = pathId(id);
+  const body = await readJson(req);
+  const end = day(body.end_date);
+  try {
+    const out = await withTenant(db, who.tenantId, async (tx) => {
+      const e = await tx
+        .selectFrom("enrollments")
+        .select(["start_date", "end_date"])
+        .where("id", "=", enrollmentId)
+        .executeTakeFirst();
+      if (!e) throw notFound();
+      if (end < e.start_date) throw invalid();
+      if (e.end_date !== null) throw new HttpError(409, "invalid_state");
+      return tx
+        .updateTable("enrollments")
+        .set({ end_date: end })
+        .where("id", "=", enrollmentId)
+        .returning("id")
+        .executeTakeFirstOrThrow();
+    });
+    return [200, { id: out.id, end_date: end }];
+  } catch (err) {
+    return mapDbError(err);
+  }
+};
+
 const getMe: Handler = async (_ctx, _req, who) => [
   200,
   { user_id: who.userId, tenant_id: who.tenantId, role: who.role },
@@ -497,6 +528,7 @@ export function catalogRoute(method: string, path: string): [Handler, string] | 
     ["GET", /^\/v1\/students\/([^/]+)$/, getStudent],
     ["POST", /^\/v1\/students\/([^/]+)\/guardians$/, postGuardian],
     ["POST", /^\/v1\/enrollments$/, postEnrollment],
+    ["POST", /^\/v1\/enrollments\/([^/]+)\/end$/, postEndEnrollment],
   ];
   for (const [m, re, h] of table) {
     const hit = m === method ? re.exec(path) : null;
