@@ -20,7 +20,8 @@
 |---|---|---|---|
 | POST | `/v1/users` | `{"email","password","role"}` role ∈ `accountant`,`manager`,`teacher`,`parent` | 201 `{"id"}` |
 | POST | `/v1/branches` | `{"name"}` | 201 `{"id"}` |
-| POST | `/v1/bank-accounts` | `{"account_number","gateway"?,"bank_bin"?}` — tài khoản nhận tiền của trung tâm; webhook dùng để biết giao dịch thuộc trung tâm nào; `bank_bin` = mã BIN 6 số của ngân hàng (để dựng QR, §10); số đã được dùng (ở bất kỳ trung tâm nào) → 409 `conflict` | 201 `{"id"}` |
+| POST | `/v1/bank-accounts` | `{"account_number","gateway"?,"bank_bin"?}` — tài khoản nhận tiền của trung tâm; webhook dùng để biết giao dịch thuộc trung tâm nào; `bank_bin` = mã BIN 6 số của ngân hàng (để dựng QR, §10); số đã được dùng (ở bất kỳ trung tâm nào) → 409 `conflict`. Tạo xong ở trạng thái **chờ xác minh** (AUD-SEC-001, D-026): webhook chỉ định tuyến giao dịch cho trung tâm khi nội dung chuyển khoản chứa đúng `verification_code` trả về ở đây (khi đó tự xác minh ngay); chưa khớp mã thì coi như số chưa ai khai (không ghi gì cho trung tâm đã tạo) | 201 `{"id","verified":false,"verification_code","verify_hint"}` |
+| DELETE | `/v1/bank-accounts/{id}` | thu hồi tài khoản đã khai (nhầm số, khai hớt số của trung tâm khác chưa xác minh, hoặc không dùng nữa) — chỉ `manager`, chỉ của trung tâm mình, id không thuộc trung tâm → 404 | 200 `{"id"}` |
 | POST | `/v1/teachers` | `{"full_name","user_id"?}` — hồ sơ giáo viên của trung tâm; `user_id` (tuỳ chọn) = `id` do `POST /v1/users` trả về cho tài khoản `role=teacher` cùng trung tâm, để tài khoản đó đăng nhập thấy lớp của mình; `user_id` không tồn tại, của trung tâm khác hoặc không phải `teacher` → 422 `invalid_input`; một tài khoản `teacher` chỉ gắn với **một** hồ sơ giáo viên: gắn lần hai cùng `user_id` → 409 `conflict`; chỉ `manager` gọi được (vai khác → 403) | 201 `{"id"}` |
 | POST | `/v1/classes` | `{"branch_id","name","tuition_rule","sessions":["YYYY-MM-DD",…],"teacher_id"?}` — `sessions` là danh sách ngày buổi học đã lên lịch; `teacher_id` (tuỳ chọn) = `id` do **`POST /v1/teachers`** trả về (hồ sơ giáo viên), KHÔNG phải `id` của `POST /v1/users`; `teacher_id` không tồn tại hoặc của trung tâm khác → 404 `not_found`, id có định dạng sai → 422 `invalid_input` | 201 `{"id"}` |
 | POST | `/v1/students` | `{"full_name","birth_date":"YYYY-MM-DD","branch_id"}` (bài thử dùng học viên ≥ 16 tuổi tại ngày thử, trừ khi scenario nói khác) | 201 `{"id"}` |
@@ -114,7 +115,7 @@ Buổi học = một dòng `(lớp, ngày)` trong lịch của lớp (§3 `sessi
 ## 10. Cổng phụ huynh và tài khoản nhận tiền (F-011, T-020; hợp đồng v3 — thêm)
 | Method | Path | Mô tả | Thành công |
 |---|---|---|---|
-| GET | `/v1/bank-accounts` | `manager`/`accountant` xem tài khoản nhận tiền của trung tâm mình | 200 `{"items":[{"id","account_number","gateway":string\|null,"bank_bin":string\|null}]}` |
+| GET | `/v1/bank-accounts` | `manager`/`accountant` xem tài khoản nhận tiền của trung tâm mình | 200 `{"items":[{"id","account_number","gateway":string\|null,"bank_bin":string\|null,"verified":boolean,"verification_code":string\|null}]}` — `verification_code` chỉ khác `null` khi `verified:false` |
 | GET | `/v1/parent/payments` | chỉ `parent` (vai khác → 403): các khoản còn phải đóng của **con mình** | 200 `{"bank":{"account_number","gateway","bank_bin"}\|null,"children":[{"student_id","full_name","balance_vnd","invoices":[{"id","period","amount_vnd","outstanding_vnd","payment_code","qr":{"payload","size","path"}\|null}]}]}` |
 
 - `invoices` chỉ gồm phiếu `unpaid` (phiếu `paid`/`void` không hiện), sắp theo kỳ; `children` sắp theo tên. Con của phụ huynh khác, của trung tâm khác không bao giờ xuất hiện.

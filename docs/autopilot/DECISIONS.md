@@ -163,3 +163,14 @@
 - Chọn: Làm toàn bộ mục đo được bằng máy trên trình duyệt thật + guard trong pnpm lint; ghi rõ mục chưa làm/không áp dụng
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: chỉ khai mục có lệnh kiểm chạy lại được (P1); mục AI/biểu đồ không áp dụng; người dùng cần xong UI/UX nhanh để quay lại triển khai Vercel
 - Đường lùi: Bỏ scripts/check-ui-ux-guard.ts khỏi pnpm lint và pack_ux khỏi pack_preview; CSS/JS cũ còn trong git (833f9ea)
+
+### D-026 · 2026-12-07T10:43:06+00:00 · AUD-SEC-001: trung tâm khai số trước (kể cả số dự kiến thuộc trung tâm khác) giữ số ngay, webhook định tuyến mà không chứng minh sở hữu — sửa thế nào?
+
+> Đánh số D-026 (không phải D-024 công cụ tự gán): nhánh này tách từ `main` song song với `fix-ai-attribution-guard`
+> (đã dùng D-024/D-025) và `fix-receivables-partial-credit` (sẽ dùng D-024 khi commit) — đánh số theo thứ tự xuất hiện
+> trong sổ, không theo thứ tự merge thật; mỗi nhánh chỉ thấy sổ tại gốc tách của nó.
+
+- Phương án: (1) Thêm trạng thái chờ xác minh + webhook chỉ định tuyến khi nội dung chuyển khoản chứa đúng verification_code (tự xác minh qua chính webhook đã ký); thêm DELETE để thu hồi số khai nhầm/khai hớt · (2) Chặn hẳn: chỉ người vận hành (ngoài API công khai) mới gắn được số tài khoản, quản lý không tự khai
+- Chọn: Thêm trạng thái chờ xác minh + webhook chỉ định tuyến khi nội dung chuyển khoản chứa đúng verification_code (tự xác minh qua chính webhook đã ký); thêm DELETE để thu hồi số khai nhầm/khai hớt
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: đóng hoàn toàn lỗ khai hớt (giao dịch không còn bị ghi nhầm tenant, xác minh bằng xác-thực-ngẫu-nhiên qua đúng kênh chữ ký HMAC đã có, không thêm kênh phụ) · giữ đường lùi: tài khoản cũ trước migration grandfather thành đã xác minh, không gián đoạn webhook đang chạy · đơn giản, không cần người vận hành thủ công cho mỗi trung tâm (phù hợp D-002 tự phục vụ); phương án 2 an toàn hơn nhưng phá tự phục vụ, đẩy việc cho người vận hành mỗi lần thêm tài khoản — không cần thiết vì phương án 1 đã đóng lỗ hổng
+- Đường lùi: Xoá cột verification_code/verified_at (migration down 0019); bỏ đoạn kiểm trong webhook.ts — quay về hành vi cũ (chấp nhận lại rủi ro ở D-002 một trung tâm)
