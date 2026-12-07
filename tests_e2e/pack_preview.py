@@ -44,6 +44,16 @@ def confirmed_candidate() -> tuple[dict, str]:
 
 
 def preview_request(route: Route) -> None:
+    # Đóng context khi còn request đang bay làm route.fetch/fulfill/dispose nổ "has been closed" ở luồng nền,
+    # rồi lỗi đó văng vào lệnh Playwright kế tiếp. Chỉ bỏ qua đúng lỗi đóng context; lỗi khác vẫn nổ.
+    try:
+        _forward_request(route)
+    except Error as error:
+        if "has been closed" not in str(error):
+            raise
+
+
+def _forward_request(route: Route) -> None:
     # Kiểm từng request và không cho một phản hồi redirect chuyển request đã duyệt sang origin khác.
     if not route.request.url.startswith(PREVIEW_ORIGIN + "/"):
         route.abort()
