@@ -5,7 +5,7 @@
 // → `already_paid`); bút toán có tham chiếu = id bản ghi giao dịch (duy nhất) nên không thể ghi có hai lần cho một giao dịch.
 import { sql } from "kysely";
 import { type Db, type ExceptionReason, type Tx, withTenant } from "./db.ts";
-import { markPaid } from "./invoicing.ts";
+import { creditedTo, markPaid } from "./invoicing.ts";
 import { postEntry } from "./ledger.ts";
 import { isValidPaymentCode } from "./payment-code.ts";
 
@@ -119,8 +119,11 @@ export async function matchInTx(tx: Tx, bankTxId: string): Promise<MatchOutcome>
     .executeTakeFirst();
   if (!invoice) return raise(tx, t.id, "unknown_code");
   if (invoice.status !== "unpaid") return raise(tx, t.id, "already_paid", invoice.id); // paid hoặc void (hợp đồng §5)
-  if (t.amount_vnd < invoice.amount_vnd) return raise(tx, t.id, "underpaid", invoice.id);
-  if (t.amount_vnd > invoice.amount_vnd) return raise(tx, t.id, "overpaid", invoice.id);
+  // So với SỐ CÒN PHẢI THU, không phải số gốc: phiếu đã gán tay một phần (vẫn `unpaid`) chỉ còn thiếu phần chênh.
+  const outstanding = invoice.amount_vnd - (await creditedTo(tx, invoice.id));
+  if (outstanding <= 0) return raise(tx, t.id, "already_paid", invoice.id);
+  if (t.amount_vnd < outstanding) return raise(tx, t.id, "underpaid", invoice.id);
+  if (t.amount_vnd > outstanding) return raise(tx, t.id, "overpaid", invoice.id);
 
   await postEntry(tx, {
     studentId: invoice.student_id,
