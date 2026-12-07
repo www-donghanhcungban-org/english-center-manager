@@ -155,7 +155,18 @@ const getReceivables: AuthedHandler = async ({ db, today }, _req, who) => {
     tx
       .selectFrom("invoices as i")
       .innerJoin("students as s", "s.id", "i.student_id")
-      .select(["i.student_id", "s.full_name", "i.period", "i.amount_vnd"])
+      .select([
+        "i.student_id",
+        "s.full_name",
+        "i.period",
+        // Số còn phải thu = amount_vnd − tổng credit đã gán (gán thiếu để lại phiếu `unpaid` đã thu một phần,
+        // xem invoicing.ts:creditedTo). Dùng subquery tương quan thay vì gọi creditedTo từng phiếu (tránh N+1,
+        // AUD-CODE-001/AUD-PERF-003); cần `ledger_entries(invoice_id)` có index (AUD-DATA-002) để không chậm ở quy mô M.
+        sql<number>`i.amount_vnd - COALESCE((
+          SELECT SUM(le.amount_vnd)::bigint FROM ledger_entries le
+          WHERE le.invoice_id = i.id AND le.kind = 'credit'
+        ), 0)`.as("outstanding_vnd"),
+      ])
       .where("i.status", "=", "unpaid")
       .execute(),
   );
@@ -169,19 +180,19 @@ const getReceivables: AuthedHandler = async ({ db, today }, _req, who) => {
     const b = buckets.get(agingBucket(days));
     if (b) {
       b.count += 1;
-      b.total_vnd += r.amount_vnd;
+      b.total_vnd += r.outstanding_vnd;
     }
     const s = perStudent.get(r.student_id);
     if (!s) {
       perStudent.set(r.student_id, {
         student_id: r.student_id,
         full_name: r.full_name,
-        unpaid_vnd: r.amount_vnd,
+        unpaid_vnd: r.outstanding_vnd,
         oldest_period: r.period,
         days_overdue: days,
       });
     } else {
-      s.unpaid_vnd += r.amount_vnd;
+      s.unpaid_vnd += r.outstanding_vnd;
       if (r.period < s.oldest_period) s.oldest_period = r.period;
       s.days_overdue = Math.max(s.days_overdue, days);
     }

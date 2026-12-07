@@ -2,7 +2,8 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { agingBucket, daysOverdue } from "../src/billing-api.ts";
-import type { Db } from "../src/db.ts";
+import { type Db, withTenant } from "../src/db.ts";
+import { postEntry } from "../src/ledger.ts";
 import { call, dropDatabase, freshDatabase, loginAs, seedTenant, serve, type Tenant } from "./helpers.ts";
 
 const NOW = new Date("2027-03-01T03:00:00Z"); // 10:00 giờ Việt Nam, 2027-03-01
@@ -297,5 +298,34 @@ describe("công nợ theo tuổi nợ", () => {
     const other = await get("/v1/receivables", mgrB);
     expect(other.json.items).toEqual([]);
     expect(other.json.total_vnd).toBe(0);
+  });
+
+  it("phiếu đã gán tay thiếu một phần (AUD-CODE-001): số còn phải thu, không phải số gốc", async () => {
+    const s = await enrolled("Nợ Gán Thiếu", "2027-02-01");
+    await post("/v1/invoices/generate", { period: "2027-02" });
+    const inv = (
+      (await get(`/v1/invoices?student_id=${s.student}&period=2027-02`)).json.items as { id: string }[]
+    )[0] as { id: string };
+    // Gán tay 400.000 vào phiếu 1.000.000 → phiếu vẫn `unpaid`, còn phải thu 600.000 (khớp sổ cái/cổng phụ huynh).
+    await withTenant(db, a.id, (tx) =>
+      postEntry(tx, {
+        studentId: s.student,
+        kind: "credit",
+        amountVnd: 400_000,
+        source: "manual",
+        sourceRef: `assign:${inv.id}`,
+        invoiceId: inv.id,
+      }),
+    );
+    const r = await get("/v1/receivables");
+    const item = (r.json.items as { student_id: string; unpaid_vnd: number }[]).find(
+      (i) => i.student_id === s.student,
+    );
+    expect(item?.unpaid_vnd).toBe(600_000);
+    const bucket = (r.json.buckets as { bucket: string; total_vnd: number }[]).find(
+      (b) => b.bucket === "current",
+    );
+    expect(bucket?.total_vnd).toBeGreaterThanOrEqual(600_000);
+    expect((await get(`/v1/students/${s.student}/ledger`)).json.balance_vnd).toBe(600_000);
   });
 });
