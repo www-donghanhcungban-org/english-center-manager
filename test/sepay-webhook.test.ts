@@ -197,14 +197,16 @@ describe("lũy đẳng và đồng thời (S-006)", () => {
 });
 
 describe("tenant theo số tài khoản", () => {
-  it("giao dịch vào đúng trung tâm; tài khoản lạ → 404 không ghi gì", async () => {
+  it("giao dịch vào đúng trung tâm; tài khoản lạ → 200 {success:true} nhưng không ghi gì (hợp đồng §3); thiếu số tài khoản → 400", async () => {
     const p = payload({ accountNumber: "9988776655", content: "RIENG B" });
     expect((await send(p)).status).toBe(200);
     expect((await rows(a)).some((r) => r.content === "RIENG B")).toBe(false);
     expect((await rows(b)).some((r) => r.content === "RIENG B")).toBe(true);
     const total = (await rows(a)).length + (await rows(b)).length;
-    expect((await send(payload({ accountNumber: "0000000000" }))).status).toBe(404);
-    expect((await send(payload({ accountNumber: undefined }))).status).toBe(404);
+    const unknown = await send(payload({ accountNumber: "0000000000" }));
+    expect(unknown.status).toBe(200);
+    expect(unknown.json).toStrictEqual({ success: true });
+    expect((await send(payload({ accountNumber: undefined }))).status).toBe(400);
     expect((await rows(a)).length + (await rows(b)).length).toBe(total);
   });
 

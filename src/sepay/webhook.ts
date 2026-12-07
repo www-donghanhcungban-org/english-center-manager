@@ -162,7 +162,16 @@ export async function handleSepayWebhook(
         .where("account_number", "=", acct.slice(0, 64))
         .executeTakeFirst()
     : undefined;
-  if (!owner) throw new HttpError(obj ? 404 : 400, obj ? "unknown_account" : "invalid_payload");
+  if (!owner) {
+    // Hợp đồng §3: thân hợp lệ nhưng số tài khoản không thuộc trung tâm nào → vẫn 200 `{success:true}` (SePay không gửi lại),
+    // không ghi gì vào dữ liệu trung tâm nào; chỉ ghi log vận hành. Thân hỏng/thiếu số tài khoản → 400 (§8.5).
+    if (!obj || typeof obj.accountNumber !== "string" || acct === "")
+      throw new HttpError(400, "invalid_payload");
+    process.stderr.write(
+      `${JSON.stringify({ level: "warn", event: "webhook_unknown_account", account_length: acct.length })}\n`,
+    );
+    return [200, { success: true }];
+  }
 
   const parsed = obj ? parsePayload(obj) : null;
   const text = toText(raw);
