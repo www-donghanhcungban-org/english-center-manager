@@ -4,8 +4,10 @@ text-main on surface-card
 text-main on surface-field
 text-main on surface-notice
 text-main on surface-error
+text-main on surface-quiet-hover
 text-muted on surface-page
 text-muted on surface-card
+text-muted on surface-notice
 primary-foreground on primary
 primary-foreground on primary-hover
 primary on surface-page
@@ -18,8 +20,20 @@ border-control on surface-card min 3
 border-control on surface-field min 3
 ring-focus on surface-page min 3
 ring-focus on surface-card min 3
-# Tiêu đề bảng (nền notice) và hàng bảng khi rê chuột.
-text-muted on surface-notice
-text-main on surface-quiet-hover
 border-error on surface-error min 3
 primary on surface-notice min 3
+# Thanh bên tối: chữ, chip vai trò, mục đang chọn, viền focus và vạch nhấn.
+text-on-sidebar on surface-sidebar
+text-on-sidebar-muted on surface-sidebar
+text-on-sidebar on sidebar-hover
+primary-foreground on sidebar-active
+primary-foreground on surface-sidebar
+ring-focus-on-dark on surface-sidebar min 3
+ring-focus-on-dark on sidebar-hover min 3
+accent on surface-sidebar min 3
+accent on sidebar-active min 3
+# Huy hiệu trạng thái.
+badge-ok-text on badge-ok-bg
+badge-warn-text on badge-warn-bg
+badge-off-text on badge-off-bg
+badge-bad-text on badge-bad-bg

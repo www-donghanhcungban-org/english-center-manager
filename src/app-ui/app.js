@@ -113,6 +113,72 @@ function el(tag, props = {}, ...kids) {
   return node;
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+const ICONS = {
+  students: [
+    "M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20",
+    "M10 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z",
+    "M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35",
+    "M15.5 4.7a3.5 3.5 0 0 1 0 6.6",
+  ],
+  classes: [
+    "M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5Z",
+    "M20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5Z",
+  ],
+  attendance: [
+    "M9 11.5 11 13.5 15.5 9",
+    "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z",
+  ],
+  timesheet: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 7.5V12l3 2"],
+  payroll: [
+    "M4 7.5A2.5 2.5 0 0 1 6.5 5H19v3",
+    "M4 7.5V17a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5Z",
+    "M16 13.5h.01",
+  ],
+  invoices: ["M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z", "M14 3v5h5", "M9 13h6", "M9 17h4"],
+  receivables: ["M12 3v18", "M6 7h12", "M6 7l-3 7a3 3 0 0 0 6 0Z", "M18 7l-3 7a3 3 0 0 0 6 0Z", "M8 21h8"],
+  exceptions: [
+    "M10.3 4.1 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.1a2 2 0 0 0-3.4 0Z",
+    "M12 9.5v4",
+    "M12 17h.01",
+  ],
+  reconcile: ["M20 11a8 8 0 0 0-14-4.5L4 9", "M4 4v5h5", "M4 13a8 8 0 0 0 14 4.5L20 15", "M20 20v-5h-5"],
+  branches: [
+    "M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16",
+    "M15 10h4a1 1 0 0 1 1 1v10",
+    "M3 21h18",
+    "M8 8h3",
+    "M8 12h3",
+    "M8 16h3",
+  ],
+  teachers: ["M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M5 20a7 7 0 0 1 14 0", "M16.5 14.5 18 16l3-3"],
+  users: ["M12 3 4.5 6v5.5c0 4.5 3.1 8 7.5 9.5 4.4-1.5 7.5-5 7.5-9.5V6Z", "M9.5 12 11.5 14l3.5-4"],
+  ledger: [
+    "M4 7.5A2.5 2.5 0 0 1 6.5 5H19v3",
+    "M4 7.5V17a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5Z",
+    "M16 13.5h.01",
+  ],
+};
+
+function icon(name) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  for (const [k, v] of Object.entries({
+    viewBox: "0 0 24 24",
+    width: "20",
+    height: "20",
+    "aria-hidden": "true",
+    focusable: "false",
+    class: "icon",
+  }))
+    svg.setAttribute(k, v);
+  for (const d of ICONS[name] ?? []) {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
 class ApiError extends Error {
   constructor(status, code) {
     super(ERRORS[code] ?? "Yêu cầu chưa hoàn tất. Vui lòng thử lại.");
@@ -159,18 +225,38 @@ function signOut(message = "") {
   $("login-form").reset();
   $("view").replaceChildren();
   $("menu").replaceChildren();
+  $("login-status-slot").append(statusLine);
   $("login-panel").hidden = false;
   $("workspace").hidden = true;
   $("who").hidden = true;
   report(message, Boolean(message));
 }
 
+const BADGE_TONE = new Map([
+  ...[INVOICE_STATUS.paid, EXC_STATUS.assigned, ATTENDANCE_LABEL.present, STATUS_LABEL.active].map((t) => [
+    t,
+    "ok",
+  ]),
+  ...[INVOICE_STATUS.unpaid, EXC_STATUS.open, STATUS_LABEL.pending, ATTENDANCE_LABEL.excused_notice].map(
+    (t) => [t, "wait"],
+  ),
+  ...[INVOICE_STATUS.void, EXC_STATUS.ignored, STATUS_LABEL.inactive, EXC_STATUS.refunded_offline].map(
+    (t) => [t, "off"],
+  ),
+  [ATTENDANCE_LABEL.absent, "bad"],
+]);
+
+function cell(c) {
+  if (c instanceof Node) return el("td", {}, c);
+  const text = String(c);
+  const tone = BADGE_TONE.get(text);
+  return tone ? el("td", {}, el("span", { class: `badge ${tone}`, text })) : el("td", { text });
+}
+
 function table(headers, rows, emptyText) {
-  if (rows.length === 0) return el("p", { class: "muted", text: emptyText });
+  if (rows.length === 0) return el("p", { class: "muted empty", text: emptyText });
   const head = el("tr", {}, ...headers.map((h) => el("th", { scope: "col", text: h })));
-  const body = rows.map((r) =>
-    el("tr", {}, ...r.map((c) => (c instanceof Node ? el("td", {}, c) : el("td", { text: String(c) })))),
-  );
+  const body = rows.map((r) => el("tr", {}, ...r.map(cell)));
   // Bảng rộng hơn màn hình cuộn ngang: vùng cuộn phải focus được bằng bàn phím (axe: scrollable-region-focusable).
   return el(
     "div",
@@ -1360,6 +1446,7 @@ async function show(name) {
 }
 
 function openWorkspace() {
+  $("content-status-slot").append(statusLine);
   $("login-panel").hidden = true;
   $("workspace").hidden = false;
   $("who").hidden = false;
@@ -1367,12 +1454,16 @@ function openWorkspace() {
   const names = MENUS[me.role];
   $("menu").replaceChildren(
     ...names.map((n) =>
-      el("button", {
-        type: "button",
-        "data-view": n,
-        text: TITLES[n][me.role],
-        onclick: () => guarded(() => show(n), "Đang tải…").then(() => report("")),
-      }),
+      el(
+        "button",
+        {
+          type: "button",
+          "data-view": n,
+          onclick: () => guarded(() => show(n), "Đang tải…").then(() => report("")),
+        },
+        icon(n),
+        el("span", { text: TITLES[n][me.role] }),
+      ),
     ),
   );
 }
