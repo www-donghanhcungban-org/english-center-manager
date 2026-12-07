@@ -86,3 +86,10 @@
 - Chọn: bảng class_assignments có from_date/to_date thay classes.teacher_id; students.status thêm 'pending' cho học viên < 16 chưa có người đại diện; hồ sơ mở rộng và đồng ý ở bảng riêng
 - Lý do (tiêu chí chất lượng cuối): Quyền 'chỉ lớp mình trong thời gian phân công' (IND-EDU-004) và 'không kích hoạt < 16 khi thiếu người đại diện' (IND-EDU-001) cần khoảng thời gian và trạng thái chờ; một cột không biểu diễn được và sẽ buộc kiểm quyền bằng mã rời rạc. Chọn cách chặt hơn, kiểm ở server và có khoá ngoại ghép.
 - Đường lùi: Migration đảo (0007/0008 có down): trả classes.teacher_id, bỏ pending; mã chỉ đi qua src/authz.ts và src/consent.ts nên đổi tại hai chỗ.
+
+### D-013 · 2026-12-06T17:55:16+00:00 · Webhook SePay xác định trung tâm (tenant) bằng cách nào, và lưu bản thô thế nào?
+
+- Phương án: (1) Bảng bank_accounts (số tài khoản → tenant) tra sau khi xác thực HMAC bằng một secret toàn hệ thống; bản thô lưu text nguyên byte + sha256 · (2) Mỗi trung tâm một URL/secret riêng (/v1/webhooks/sepay/{tenant}) và bản thô jsonb · (3) Cấu hình một tenant cố định bằng biến môi trường
+- Chọn: Bảng bank_accounts (số tài khoản → tenant) tra sau khi xác thực HMAC bằng một secret toàn hệ thống; bản thô lưu text nguyên byte + sha256
+- Lý do (tiêu chí chất lượng cuối): (1) Đúng và an toàn: chữ ký kiểm trên byte gốc trước khi chạm DB; tenant lấy từ tài khoản ngân hàng đã đăng ký, không từ dữ liệu người gọi tự khai; text giữ nguyên byte và chịu được \u0000 mà jsonb từ chối (payload sai vẫn lưu được để điều tra, SPEC §6). (3) Giữ đúng đường dẫn hợp đồng /v1/webhooks/sepay; không khoá cứng một tenant. Giai đoạn 1 chạy một secret chung; secret theo từng trung tâm là mở rộng giai đoạn 2.
+- Đường lùi: Migration 0011 có down; chuyển sang secret theo tenant bằng cột bank_accounts.secret_ref và tra tenant trước khi kiểm chữ ký

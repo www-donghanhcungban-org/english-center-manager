@@ -1,0 +1,14 @@
+title = "english-center-manager"
+
+[extend]
+useDefault = true
+
+# Hằng số giả trong test (khoá HMAC dựng tạm cho từng bộ test). Cần ĐỒNG THỜI đúng đường dẫn test và đúng mẫu giá trị
+# `bi-mat-<tên>-0123456789…`; một khoá thật dán nhầm vào test vẫn bị bắt. Lý do thêm: gitleaks (rule generic-api-key)
+# báo các hằng số này là dương tính giả, làm secret-scan đỏ trên mọi PR.
+[[allowlists]]
+description = "Hằng số giả trong test: bi-mat-<tên>-0123456789"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^test/[^/]+\.test\.ts$''']
+regexes = ['''^bi-mat-[a-z-]+-0123456789[0-9a-f]*$''']

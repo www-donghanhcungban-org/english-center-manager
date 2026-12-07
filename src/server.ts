@@ -10,6 +10,7 @@ import { catalogRoute } from "./catalog-api.ts";
 import { createDb, type Db, withTenant } from "./db.ts";
 import { HttpError, principal, readJson } from "./http.ts";
 import { serveNotesUi } from "./notes-ui.ts";
+import { handleSepayWebhook, secretFromEnv } from "./sepay/webhook.ts";
 import { EMAIL_RE } from "./tenants.ts";
 import { hasControlChars } from "./text.ts";
 
@@ -191,12 +192,14 @@ export interface AppOptions {
   loginConcurrency?: number;
   buildDigest?: string;
   liveAssets?: boolean;
+  sepaySecret?: string; // bí mật HMAC webhook SePay; mặc định env SEPAY_WEBHOOK_SECRET; không có → endpoint trả 503
 }
 
 export function createApp(db: Db, opts: AppOptions = {}): Server {
   const now = opts.now ?? (() => new Date());
   // Ngày theo giờ Việt Nam (UTC+7, không có giờ mùa hè) — ngày sinh/ngày học/ngày hiệu lực của phân quyền tính theo ngày này.
   const today = () => new Date(now().getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+  const sepaySecret = opts.sepaySecret ?? secretFromEnv();
   const ctx: Ctx = { db, loginSlots: new Slots(opts.loginConcurrency ?? loginConcurrencyFromEnv()) };
   return createServer(async (req, res) => {
     // Mọi bước, kể cả parse URL, nằm trong try: llhttp nhận request-target mà WHATWG URL không parse được
@@ -207,6 +210,11 @@ export function createApp(db: Db, opts: AppOptions = {}): Server {
       if (serveNotesUi(req.method, path, res, opts.liveAssets)) return;
       if (req.method === "GET" && path === "/healthz") {
         send(res, 200, { status: "ok", ...(opts.buildDigest ? { digest: opts.buildDigest } : {}) });
+        return;
+      }
+      if (req.method === "POST" && path === "/v1/webhooks/sepay") {
+        const [status, body] = await handleSepayWebhook(db, req, { secret: sepaySecret, now });
+        send(res, status, body);
         return;
       }
       const catalog = catalogRoute(req.method ?? "", path) ?? billingRoute(req.method ?? "", path);
