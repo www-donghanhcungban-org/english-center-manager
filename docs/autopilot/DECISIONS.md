@@ -163,3 +163,17 @@
 - Chọn: Làm toàn bộ mục đo được bằng máy trên trình duyệt thật + guard trong pnpm lint; ghi rõ mục chưa làm/không áp dụng
 - Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: chỉ khai mục có lệnh kiểm chạy lại được (P1); mục AI/biểu đồ không áp dụng; người dùng cần xong UI/UX nhanh để quay lại triển khai Vercel
 - Đường lùi: Bỏ scripts/check-ui-ux-guard.ts khỏi pnpm lint và pack_ux khỏi pack_preview; CSS/JS cũ còn trong git (833f9ea)
+
+### D-024 · 2026-12-07T10:16:07+00:00 · Hướng thẩm mỹ cho app-ui (nghiên cứu phông/mẫu dashboard + mockup so sánh)
+
+- Phương án: (1) A: ấm/vàng-nâu, Be Vietnam Pro, giữ sắc thái gần token hiện tại · (2) B: gọn/xanh dương, Inter, mật độ cao kiểu Linear/Stripe/Vercel Geist · (3) Giữ xanh lá hiện tại, chỉ đổi phông + bố cục
+- Chọn: B: gọn/xanh dương, Inter, mật độ cao kiểu Linear/Stripe/Vercel Geist
+- Lý do (tiêu chí chất lượng cuối): Chủ trung tâm chọn trực tiếp sau khi xem 2 mockup Tổng quan render thật (Playwright, 1280px); B đổi tông màu + phông Inter (OFL-1.1, có subset vietnamese kể cả ₫, tabular-nums), mật độ bảng cao hơn, bo góc nhỏ hơn — khớp mẫu Linear/Stripe/Vercel Geist đã tra nguồn 2026-12-07
+- Đường lùi: app.css --root chỉ có token màu/phông; revert = khôi phục token cũ, không đụng HTML/JS
+
+### D-025 · 2026-12-07T10:27:36+00:00 · AUD-HAR-001: ai_attribution rỗng trong xt.yaml nên guard không chặn ghi công AI, trái cam kết ở AGENTS.md/CLAUDE.md — sửa cấu hình khớp tài liệu, hay sửa tài liệu khớp cấu hình?
+
+- Phương án: (1) Đặt ai_attribution: forbid trong xt.yaml — khớp cam kết đã ghi trong AGENTS.md §3/CLAUDE.md · (2) Sửa AGENTS.md/CLAUDE.md bỏ cam kết chặn, ghi nhận trạng thái thật (cho phép ghi công AI)
+- Chọn: Đặt ai_attribution: forbid trong xt.yaml — khớp cam kết đã ghi trong AGENTS.md §3/CLAUDE.md
+- Lý do (tiêu chí chất lượng cuối): Không có D-NNN nào trước đây chủ ý để trống — đây là lệch cấu hình/tài liệu (oversight), không phải quyết định đã có; theo nguyên tắc không nới cấu hình để phát hiện biến mất, sửa cấu hình khớp tài liệu đã công bố đúng hơn là hạ chuẩn tài liệu; repo private nên rủi ro lộ thấp nhưng vẫn nên khớp lời cam kết
+- Đường lùi: đổi ai_attribution về "" trong xt.yaml — một dòng, không ảnh hưởng mã
