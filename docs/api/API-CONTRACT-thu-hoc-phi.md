@@ -7,7 +7,7 @@
 - Cơ sở dữ liệu: bài thử tự tạo một database mới trên máy chủ ở `DATABASE_URL` (vai trò có `CREATEDB`), chạy `node src/migrate.ts up` với `DATABASE_URL` trỏ database đó.
 - Tạo trung tâm + quản lý đầu tiên bằng lệnh: `node scripts/bootstrap-tenant.ts --name <tên> --email <email> --password <mật khẩu ≥ 20 ký tự>`; in một dòng JSON `{"tenant_id":"<uuid>","user_id":"<uuid>"}` rồi thoát 0. Người tạo có vai trò `manager`.
 - Khởi động: `node src/server.ts` với env `DATABASE_URL`, `PORT` (cổng trống do bài thử chọn), `SEPAY_WEBHOOK_SECRET` (chuỗi bài thử chọn). Sẵn sàng khi `GET /healthz` trả 200.
-- Mọi thời điểm trong dữ liệu do bài thử đưa vào (payload webhook, `period`, `start_date`); ứng dụng không được phụ thuộc đồng hồ máy để ra kết quả của các scenario.
+- Mọi thời điểm trong dữ liệu do bài thử đưa vào (payload webhook, `period`, `start_date`); ứng dụng không được phụ thuộc đồng hồ máy để ra kết quả của các scenario. Ngoại lệ duy nhất: khoá ngày đối soát so `day` với **hôm nay giờ Việt Nam** (§6 `close`), nên bài thử khoá ngày dùng ngày đã qua tính từ hôm nay chứ không dùng ngày cố định.
 
 ## 2. Nguyên tắc chung
 - JSON UTF-8. ID là UUID. Tiền: số nguyên đồng Việt Nam, trường tên `*_vnd`, luôn ≥ 0 (số không hợp lệ → 422).
@@ -21,7 +21,8 @@
 | POST | `/v1/users` | `{"email","password","role"}` role ∈ `accountant`,`manager`,`teacher`,`parent` | 201 `{"id"}` |
 | POST | `/v1/branches` | `{"name"}` | 201 `{"id"}` |
 | POST | `/v1/bank-accounts` | `{"account_number","gateway"?,"bank_bin"?}` — tài khoản nhận tiền của trung tâm; webhook dùng để biết giao dịch thuộc trung tâm nào; `bank_bin` = mã BIN 6 số của ngân hàng (để dựng QR, §10); số đã được dùng (ở bất kỳ trung tâm nào) → 409 `conflict` | 201 `{"id"}` |
-| POST | `/v1/classes` | `{"branch_id","name","tuition_rule","sessions":["YYYY-MM-DD",…],"teacher_id"?}` — `sessions` là danh sách ngày buổi học đã lên lịch | 201 `{"id"}` |
+| POST | `/v1/teachers` | `{"full_name","user_id"?}` — hồ sơ giáo viên của trung tâm; `user_id` (tuỳ chọn) = `id` do `POST /v1/users` trả về cho tài khoản `role=teacher` cùng trung tâm, để tài khoản đó đăng nhập thấy lớp của mình; `user_id` không tồn tại, của trung tâm khác hoặc không phải `teacher` → 422 `invalid_input`; một tài khoản `teacher` chỉ gắn với **một** hồ sơ giáo viên: gắn lần hai cùng `user_id` → 409 `conflict`; chỉ `manager` gọi được (vai khác → 403) | 201 `{"id"}` |
+| POST | `/v1/classes` | `{"branch_id","name","tuition_rule","sessions":["YYYY-MM-DD",…],"teacher_id"?}` — `sessions` là danh sách ngày buổi học đã lên lịch; `teacher_id` (tuỳ chọn) = `id` do **`POST /v1/teachers`** trả về (hồ sơ giáo viên), KHÔNG phải `id` của `POST /v1/users`; `teacher_id` không tồn tại hoặc của trung tâm khác → 404 `not_found`, id có định dạng sai → 422 `invalid_input` | 201 `{"id"}` |
 | POST | `/v1/students` | `{"full_name","birth_date":"YYYY-MM-DD","branch_id"}` (bài thử dùng học viên ≥ 16 tuổi tại ngày thử, trừ khi scenario nói khác) | 201 `{"id"}` |
 | POST | `/v1/students/{id}/guardians` | `{"user_id"}` — liên kết tài khoản `parent` với học viên | 201 |
 | POST | `/v1/enrollments` | `{"student_id","class_id","start_date"}` | 201 `{"id"}` |
@@ -70,7 +71,7 @@ Kết quả xử lý một giao dịch `in`:
 | POST | `/v1/payment-exceptions/{id}/assign` | `{"invoice_id","note"}` — gán tay vào phiếu `unpaid`; ghi một `credit` bằng số tiền giao dịch, nguồn `manual`; phiếu `paid` nếu đủ tiền | 200 `{"status":"assigned"}`; `teacher`/`parent` gọi → 403; ngày giao dịch đã khoá → 409 `period_locked` |
 | POST | `/v1/payment-exceptions/{id}/resolve` | `{"outcome":"refunded_offline"\|"ignored","note"}` | 200 |
 | GET | `/v1/reconciliation/{day}` | `day` = `YYYY-MM-DD` theo giờ Việt Nam | 200 `{"day","total_in_vnd","auto_matched_vnd","manually_assigned_vnd","open_exceptions_vnd","resolved_other_vnd","locked":bool}`; luôn `total_in_vnd` = tổng bốn khoản còn lại |
-| POST | `/v1/reconciliation/{day}/close` | khoá ngày | 200 `{"locked":true}` |
+| POST | `/v1/reconciliation/{day}/close` | khoá ngày; kiểm quyền (403) đi trước kiểm đầu vào; `day` sai định dạng hoặc **ở tương lai theo giờ Việt Nam** (`day` > hôm nay giờ VN) → 422 `invalid_input` (hôm nay và ngày đã qua khoá được) | 200 `{"locked":true}` |
 | POST | `/v1/bank-transactions/import` | bù giao dịch bị lỡ webhook: `{"items":[{"reference_code","transaction_date":"YYYY-MM-DD HH:mm:ss","account_number","amount_vnd","content","transfer_type"}]}` | 200 `{"created":n,"skipped":m,"flagged":k}` |
 
 - Nhập sao kê: mỗi dòng đi qua đúng bộ khớp ở §5. Dòng trùng một giao dịch đã có (cùng `reference_code`, cùng số tiền, cùng ngày giờ VN) → `skipped`. Nếu một webhook về muộn trùng `reference_code` + số tiền + ngày với giao dịch đã nhập từ sao kê → không ghi `credit` thứ hai; tạo mục lệch `possible_duplicate`.

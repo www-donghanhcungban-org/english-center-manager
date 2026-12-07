@@ -69,11 +69,11 @@ field_export: ""
 perf: "" # kiểm tải có ngưỡng, đỏ khi vượt ngân sách (vd k6 run với thresholds)
 migration_check: "" # cổng production (ADR-0062): migration tiến + lùi trên bản sao dữ liệu/staging
 rollback: "" # cổng production: diễn tập quay về bản trước (tag/artifact cũ + migration lùi)
-acceptance: "" # cổng production: kiểm thử nghiệm thu theo tiêu chí chấp nhận (UAT tự động)
+acceptance: "pnpm exec vitest run --config vitest.acceptance.config.ts" # cổng production: kiểm thử nghiệm thu theo tiêu chí chấp nhận (UAT tự động)
 # Hợp đồng phát hành có kiểu (ADR-0068 lát A, tuỳ chọn; trống = như cũ): `<khoá>_report` của attack/perf/migration_check/
 # rollback/acceptance = report lệnh đó sinh (JUnit XML · SARIF · pip-audit JSON) — thiếu, cũ hơn lần chạy, 0 test, scan chưa xong = FAIL.
-acceptance_paths: "" # file/thư mục nghiệm thu cách nhau bằng dấu cách, khoá bằng xt.py acceptance lock
-acceptance_report: "" # vd reports/junit.xml — trong dự án VÀ trong .gitignore (file chưa commit làm hàng `tree` FAIL)
+acceptance_paths: "test/acceptance/INV-bat-bien-so-cai.test.ts test/acceptance/S-001-S-002-thu-dung-ma-va-lech.test.ts test/acceptance/S-003-luat-hoc-phi.test.ts test/acceptance/S-004-sinh-lai-cung-ky.test.ts test/acceptance/S-005-xac-thuc-webhook-hmac.test.ts test/acceptance/S-006-gui-lai-va-dong-thoi.test.ts test/acceptance/S-007-phan-quyen.test.ts test/acceptance/S-008-doi-soat-ngay.test.ts test/acceptance/S-009-bu-giao-dich-lo-webhook.test.ts" # liệt kê từng file test (không phải thư mục/support): xt.py acceptance verify đòi mỗi path có testcase JUnit riêng, test/acceptance/support/*.ts và vitest.acceptance.config.ts không có nên không liệt ở đây (khoá bằng xt.py acceptance lock)
+acceptance_report: "reports/junit.xml" # vd reports/junit.xml — trong dự án VÀ trong .gitignore (file chưa commit làm hàng `tree` FAIL)
 release_artifacts: "dist/app.tgz"
 # Triển khai theo ADR-0077: khai deploy_envs, deploy_<env>, smoke_<env>, digest_<env>, rollback_<env>, url_<env> khi đã có đích.
 # deploy_env_pass: tên biến môi trường lệnh triển khai cần, cách nhau bằng dấu cách hoặc phẩy. Phải khai cho mọi đích khác

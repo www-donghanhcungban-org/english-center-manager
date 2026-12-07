@@ -4,7 +4,7 @@
 |---|---|
 | ID tính năng | F-002, F-003, F-004, F-005 (yêu cầu gốc: R-001, R-002) |
 | Trạng thái | Draft |
-| Phiên bản | 2 — thay đổi: xem cuối file |
+| Phiên bản | 3 — thay đổi: xem cuối file |
 | Chủ spec | phiên chính (agent) · Duyệt bởi: chưa — chủ trung tâm xác nhận luật học phí (Q-1) khi trình MVP |
 | Hồ sơ/quy mô | web-app + education / S |
 
@@ -25,6 +25,7 @@ Là kế toán trung tâm, tôi muốn hệ thống tự sinh phiếu thu học 
 | `AC-007` | S-007 | phụ huynh/giáo viên không xem/sửa được công nợ học viên khác |
 | `AC-008` | S-008 | đối soát ngày: tổng tiền vào = đã gạch + lệch; ngày đã khoá không đổi được |
 | `AC-009` | S-009 | giao dịch bị lỡ webhook được bù từ sao kê, không bị tính hai lần khi webhook đến muộn |
+| `AC-010` | S-010 | bất biến sổ cái (§7 "Đúng tiền") giữ đúng sau một chuỗi thao tác ngẫu nhiên dài, có seed cố định |
 
 ### S-001 Thu đúng mã, đúng tiền (đường chính)
 - Given học viên "An" có phiếu thu kỳ 2027-01 số tiền 1.800.000 đ, mã thanh toán `HP7K3M9Q2`, trạng thái "chưa thu"
@@ -94,6 +95,11 @@ Là kế toán trung tâm, tôi muốn hệ thống tự sinh phiếu thu học 
 - When kế toán nhập sao kê ngân hàng (CSV) của ngày đó ở giai đoạn 1 — hoặc job đối soát kéo danh sách giao dịch từ API SePay ở giai đoạn 2
 - Then giao dịch thiếu được tạo với nguồn `statement_import`/`sepay_pull`, đi qua cùng bộ khớp (S-001/S-002); giao dịch đã có (trùng `provider_tx_id`, hoặc trùng `referenceCode` + số tiền + ngày) bị bỏ qua; nếu sau đó webhook phát lại tới muộn với cùng `referenceCode` thì không tạo ghi có thứ hai — mục trùng nghi vấn vào danh sách lệch `possible_duplicate`
 
+### S-010 Bất biến sổ cái dưới chuỗi thao tác ngẫu nhiên (§7 "Đúng tiền")
+- Given nhiều học viên, lớp và phiếu thu đã tạo
+- When chạy một chuỗi dài thao tác ngẫu nhiên có seed cố định (thu đúng, sai mã, thiếu/thừa tiền, gửi lại, gửi đồng thời, nhập sao kê, webhook muộn, gán tay, hủy phiếu…), kiểm bất biến sau mỗi thao tác
+- Then với mọi học viên: `balance_vnd = Σdebit − Σcredit − Σreversal`; mỗi giao dịch SePay sinh ≤ 1 ghi có; mỗi phiếu có đúng một debit; phiếu void có đúng một reversal bằng debit gốc
+
 ## 3. Ca biên (bắt buộc rà đủ 8 nhóm)
 | Nhóm | Ca cụ thể | Hành vi mong đợi | Scenario |
 |---|---|---|---|
@@ -145,3 +151,4 @@ Là kế toán trung tâm, tôi muốn hệ thống tự sinh phiếu thu học 
 ## Thay đổi
 - v1 2026-12-06: bản đầu (phiên chính) — luật học phí ở S-003 là mặc định chờ Q-1.
 - v2 2026-12-06: theo nghiên cứu đã xác minh — xác thực HMAC-SHA256 (D-009), phản hồi `{"success": true}` kể cả khi trùng, thêm S-009/AC-009 bù giao dịch bị lỡ sau ~33 phút retry.
+- v3 2026-12-07: thêm S-010/AC-010 gắn ID kịch bản cho test thuộc tính bất biến sổ cái đã có ở §7 "Đúng tiền" (D-020) — không đổi luật nghiệp vụ, chỉ đặt tên cho ca đã yêu cầu từ v1 để bộ khoá nghiệm thu (`acceptance lock`) nhận diện được file kiểm bất biến.

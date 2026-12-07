@@ -1,0 +1,4 @@
+docs/specs/SPEC-thu-hoc-phi.md
+docs/api/API-CONTRACT-thu-hoc-phi.md
+test/acceptance
+vitest.acceptance.config.ts
