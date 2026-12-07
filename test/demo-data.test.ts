@@ -80,12 +80,17 @@ describe("dữ liệu giả cho bản dev", () => {
     expect((await call(base, "POST", `/v1/payroll/${summary.month}/lock`, {}, token)).status).toBe(200);
   });
 
-  it("còn buổi chờ xác nhận công (3 buổi gần nhất của mỗi lớp) và buổi sắp tới để thử", async () => {
+  it("buổi của tháng này chờ xác nhận công, tháng trước đã xác nhận hết; có buổi sắp tới để thử", async () => {
     const now = new Date();
     const day = (ms: number) => new Date(now.getTime() + 7 * 3600_000 + ms).toISOString().slice(0, 10);
-    const pending = (await get(`/v1/timesheet/pending?from=${summary.month}-01&to=${day(0)}`)).json
+    const thisMonth = `${day(0).slice(0, 7)}-01`;
+    const pending = (await get(`/v1/timesheet/pending?from=${summary.month}-01&to=${day(0)}`)).json.items as {
+      session_date: string;
+    }[];
+    const thisMonthSessions = (await get(`/v1/sessions?from=${thisMonth}&to=${day(0)}`)).json
       .items as unknown[];
-    expect(pending.length).toBe(18);
+    expect(pending.length).toBe(thisMonthSessions.length);
+    expect(pending.every((p) => p.session_date >= thisMonth)).toBe(true);
     const upcoming = (await get(`/v1/sessions?from=${day(86_400_000)}&to=${day(14 * 86_400_000)}`)).json
       .items as unknown[];
     expect(upcoming.length).toBeGreaterThan(0);
