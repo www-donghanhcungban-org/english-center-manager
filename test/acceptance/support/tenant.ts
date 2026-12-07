@@ -86,6 +86,9 @@ export class Tenant {
       account_number: tenant.accountNumber,
       gateway: "MBBank",
     });
+    // Kịch bản nghiệm thu không kiểm tra luồng xác minh (AUD-SEC-001) — đánh dấu xác minh thẳng để webhook
+    // định tuyến như trước, không tạo giao dịch xác minh giả gây nhiễu tổng đối soát/mục lệch.
+    await app.markBankAccountVerified(tenant.accountNumber);
     return tenant;
   }
 

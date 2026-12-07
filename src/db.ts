@@ -148,6 +148,8 @@ export interface Database {
     account_number: string;
     bank_bin: string | null;
     gateway: string | null;
+    verification_code: string;
+    verified_at: Date | null;
     created_at: Generated<Date>;
   };
   bank_transactions: {

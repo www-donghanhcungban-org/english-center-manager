@@ -173,7 +173,19 @@
 
 ### D-025 · 2026-12-07T10:27:36+00:00 · AUD-HAR-001: ai_attribution rỗng trong xt.yaml nên guard không chặn ghi công AI, trái cam kết ở AGENTS.md/CLAUDE.md — sửa cấu hình khớp tài liệu, hay sửa tài liệu khớp cấu hình?
 
-- Phương án: (1) Đặt ai_attribution: forbid trong xt.yaml — khớp cam kết đã ghi trong AGENTS.md §3/CLAUDE.md · (2) Sửa AGENTS.md/CLAUDE.md bỏ cam kết chặn, ghi nhận trạng thái thật (cho phép ghi công AI)
-- Chọn: Đặt ai_attribution: forbid trong xt.yaml — khớp cam kết đã ghi trong AGENTS.md §3/CLAUDE.md
+- Phương án: (1) Đặt ai_attribution: forbid trong xt.yaml — khớp cam kết đã ghi trong AGENTS.md §4/CLAUDE.md · (2) Sửa AGENTS.md/CLAUDE.md bỏ cam kết chặn, ghi nhận trạng thái thật (cho phép ghi công AI)
+- Chọn: Đặt ai_attribution: forbid trong xt.yaml — khớp cam kết đã ghi trong AGENTS.md §4/CLAUDE.md
 - Lý do (tiêu chí chất lượng cuối): Không có D-NNN nào trước đây chủ ý để trống — đây là lệch cấu hình/tài liệu (oversight), không phải quyết định đã có; theo nguyên tắc không nới cấu hình để phát hiện biến mất, sửa cấu hình khớp tài liệu đã công bố đúng hơn là hạ chuẩn tài liệu; repo private nên rủi ro lộ thấp nhưng vẫn nên khớp lời cam kết
 - Đường lùi: đổi ai_attribution về "" trong xt.yaml — một dòng, không ảnh hưởng mã
+
+### D-026 · 2026-12-07T10:43:06+00:00 · AUD-SEC-001: trung tâm khai số trước (kể cả số dự kiến thuộc trung tâm khác) giữ số ngay, webhook định tuyến mà không chứng minh sở hữu — sửa thế nào?
+
+> Đánh số D-026 (không phải D-024 công cụ tự gán): nhánh này tách từ `main` song song với `fix-ai-attribution-guard`
+> (đã dùng D-024/D-025) — đánh số theo thứ tự xuất hiện trong sổ tại thời điểm tách nhánh, không theo thứ tự merge
+> thật; mỗi nhánh chỉ thấy sổ tại gốc tách của nó. (`fix-receivables-partial-credit`, PR #21, không cần D-NNN mới —
+> sửa lỗi tính toán thuần, không phải quyết định hở.)
+
+- Phương án: (1) Thêm trạng thái chờ xác minh + webhook chỉ định tuyến khi nội dung chuyển khoản chứa đúng verification_code (tự xác minh qua chính webhook đã ký); thêm DELETE để thu hồi số khai nhầm/khai hớt · (2) Chặn hẳn: chỉ người vận hành (ngoài API công khai) mới gắn được số tài khoản, quản lý không tự khai
+- Chọn: Thêm trạng thái chờ xác minh + webhook chỉ định tuyến khi nội dung chuyển khoản chứa đúng verification_code (tự xác minh qua chính webhook đã ký); thêm DELETE để thu hồi số khai nhầm/khai hớt
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: đóng hoàn toàn lỗ khai hớt (giao dịch không còn bị ghi nhầm tenant, xác minh bằng xác-thực-ngẫu-nhiên qua đúng kênh chữ ký HMAC đã có, không thêm kênh phụ) · giữ đường lùi: tài khoản cũ trước migration grandfather thành đã xác minh, không gián đoạn webhook đang chạy · đơn giản, không cần người vận hành thủ công cho mỗi trung tâm (phù hợp D-002 tự phục vụ); phương án 2 an toàn hơn nhưng phá tự phục vụ, đẩy việc cho người vận hành mỗi lần thêm tài khoản — không cần thiết vì phương án 1 đã đóng lỗ hổng
+- Đường lùi: Xoá cột verification_code/verified_at (migration down 0019); bỏ đoạn kiểm trong webhook.ts — quay về hành vi cũ (chấp nhận lại rủi ro ở D-002 một trung tâm)

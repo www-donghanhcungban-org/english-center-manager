@@ -117,6 +117,24 @@ export class App {
     return { status: response.status, headers: response.headers, text, json, ms: Date.now() - started };
   }
 
+  /**
+   * Đánh dấu tài khoản ngân hàng đã xác minh thẳng trong DB (fixture, không qua webhook thật —
+   * AUD-SEC-001/D-026): các kịch bản nghiệm thu khác không kiểm tra luồng xác minh, chỉ cần tài khoản
+   * đã sẵn sàng định tuyến webhook như trước khi có tính năng này.
+   */
+  async markBankAccountVerified(accountNumber: string): Promise<void> {
+    const client = new pg.Client({ connectionString: this.databaseUrl });
+    await client.connect();
+    try {
+      // verification_code là NOT NULL (migration 0019) — API chỉ ẩn nó khi verified_at khác null, không xoá cột.
+      await client.query("UPDATE bank_accounts SET verified_at = now() WHERE account_number = $1", [
+        accountNumber,
+      ]);
+    } finally {
+      await client.end();
+    }
+  }
+
   async login(email: string, password: string): Promise<string> {
     const res = await this.http("POST", "/v1/login", { body: { email, password } });
     if (res.status !== 200 || typeof res.json?.token !== "string") {

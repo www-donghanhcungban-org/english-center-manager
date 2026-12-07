@@ -2,9 +2,10 @@
 // RAW body đúng byte `{timestamp}.{raw_body}`, so sánh hằng thời gian → tra tenant theo số tài khoản → LƯU BỀN bản thô → mới trả
 // HTTP 200 `{"success": true}`. Lỗi DB ở bước lưu → 500 (SePay gửi lại). Trùng id giao dịch vẫn trả thành công, không xử lý lại.
 // Không đọc Authorization/Bearer: máy gọi là SePay, không phải người dùng.
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { sql } from "kysely";
+import { contentHasCode } from "../bank-accounts-api.ts";
 import { type Db, withTenant } from "../db.ts";
 import { HttpError, MAX_BODY } from "../http.ts";
 import { matchPending, matchTransaction } from "../matching.ts";
@@ -111,6 +112,8 @@ export function parsePayload(obj: Record<string, unknown>): ParsedTx | null {
 }
 
 // Gắn số tài khoản với trung tâm (tra bằng `db` thường như `users`: bảng không có RLS, app_rw không có quyền).
+// Dùng cho seed/test và kịch bản vận hành tin cậy (không qua HTTP công khai) — đã coi là xác minh ngay (`verified_at`
+// = lúc gọi): hàm này không phải đường mà một trung tâm tự khai số của mình được, nên không áp hàng rào AUD-SEC-001.
 export async function registerBankAccount(
   db: Db,
   tenantId: string,
@@ -124,6 +127,8 @@ export async function registerBankAccount(
       account_number: accountNumber,
       bank_bin: details.bankBin ?? null,
       gateway: details.gateway ?? null,
+      verification_code: randomBytes(8).toString("hex"),
+      verified_at: new Date(),
     })
     .onConflict((oc) => oc.columns(["provider", "account_number"]).doNothing())
     .execute();
@@ -168,14 +173,27 @@ export async function handleSepayWebhook(
   }
   const acct = obj && typeof obj.accountNumber === "string" ? obj.accountNumber : "";
   if (acct.includes("\u0000")) throw new HttpError(400, "invalid_payload"); // Postgres không nhận NUL trong tham số
-  const owner = acct
+  const parsed = obj ? parsePayload(obj) : null;
+  const candidate = acct
     ? await db
         .selectFrom("bank_accounts")
-        .select("tenant_id")
+        .select(["id", "tenant_id", "verification_code", "verified_at"])
         .where("provider", "=", "sepay")
         .where("account_number", "=", acct.slice(0, 64))
         .executeTakeFirst()
     : undefined;
+  // Chưa xác minh (AUD-SEC-001, D-026): chỉ định tuyến khi nội dung giao dịch chứa đúng verification_code — coi như
+  // chưa biết số này thuộc trung tâm nào nếu không khớp, GIỐNG HỆT nhánh "không có chủ" bên dưới (không lộ ai đang
+  // giữ số, không ghi gì vào dữ liệu trung tâm đó).
+  const verifiedNow =
+    candidate &&
+    candidate.verified_at === null &&
+    parsed &&
+    contentHasCode(parsed.content, candidate.verification_code);
+  const owner =
+    candidate && (candidate.verified_at !== null || verifiedNow)
+      ? { tenant_id: candidate.tenant_id, id: candidate.id }
+      : undefined;
   if (!owner) {
     // Hợp đồng §3: thân hợp lệ nhưng số tài khoản không thuộc trung tâm nào → vẫn 200 `{success:true}` (SePay không gửi lại),
     // không ghi gì vào dữ liệu trung tâm nào; chỉ ghi log vận hành. Thân hỏng/thiếu số tài khoản → 400 (§8.5).
@@ -187,7 +205,16 @@ export async function handleSepayWebhook(
     return [200, { success: true }];
   }
 
-  const parsed = obj ? parsePayload(obj) : null;
+  if (verifiedNow) {
+    // `bank_accounts` không GRANT cho app_rw (như `users`) — phải dùng `db` thường, KHÔNG phải `tx` của withTenant.
+    // Không atomic với phần ghi bank_transactions bên dưới; lệch nhau vô hại nhất: webhook này ghi nhận được
+    // nhưng verified_at chưa kịp lưu trước khi tiến trình chết giữa chừng — lần webhook kế tiếp thử lại được.
+    await db
+      .updateTable("bank_accounts")
+      .set({ verified_at: opts.now() })
+      .where("id", "=", owner.id)
+      .execute();
+  }
   const text = toText(raw);
   const sha = createHash("sha256").update(raw).digest("hex");
   const bankTxId = await withTenant(db, owner.tenant_id, async (tx) => {
