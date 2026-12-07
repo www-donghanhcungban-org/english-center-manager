@@ -233,6 +233,7 @@ describe("migration", () => {
         "student_profiles",
         "students",
         "teachers",
+        "teaching_records",
       ]);
     } finally {
       await dropDatabase(scratch.db, scratch.name);

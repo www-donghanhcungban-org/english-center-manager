@@ -94,6 +94,30 @@ def attendance_flow(
     require(got == {names[0]: "present", names[1]: "absent"}, f"điểm danh trong CSDL sai: {got}")
     done.append("phiên mới đọc lại và sửa điểm danh")
 
+    # Chấm công (T-018): quản lý xác nhận buổi đã dạy → công của giáo viên; giáo viên xem công của mình trên điện thoại.
+    teacher_name = f"Cô Lan {tag}"
+    with new_context(browser) as ctx:
+        page = ctx.new_page()
+        page.set_viewport_size(PHONE)
+        login_ui(page, origin, manager["email"], manager["password"])
+        open_view(page, "timesheet")
+        pending = page.locator("table tbody tr", has_text=cls_name)
+        expect(pending).to_have_count(1)
+        axe_check(page, axe_source, "360px/chấm công (quản lý, có buổi chờ)")
+        pending.get_by_role("button", name="Xác nhận đã dạy").click()
+        expect(page.locator("#status")).to_contain_text("Đã xác nhận buổi dạy")
+        expect(page.locator(".card", has_text=f"{teacher_name}: 1 buổi")).to_be_visible()
+        expect(page.locator("table tbody tr", has_text=cls_name).get_by_role("button", name="Xác nhận đã dạy")).to_have_count(0)
+    with new_context(browser) as ctx:
+        page = ctx.new_page()
+        page.set_viewport_size(PHONE)
+        login_ui(page, origin, teacher["email"], teacher["password"])
+        open_view(page, "timesheet")
+        expect(page.locator(".card", has_text=f"{teacher_name}: 1 buổi")).to_be_visible()
+        expect(page.get_by_role("button", name="Bỏ xác nhận")).to_have_count(0)  # giáo viên chỉ xem
+        axe_check(page, axe_source, "360px/công của tôi (giáo viên)")
+    done.append("chấm công: quản lý xác nhận buổi dạy, giáo viên xem công của mình (có axe)")
+
     # Quản lý thêm lịch lặp hằng tuần; kế toán không có mục Điểm danh.
     with new_context(browser) as ctx:
         page = ctx.new_page()
