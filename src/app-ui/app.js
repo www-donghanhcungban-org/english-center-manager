@@ -97,8 +97,79 @@ const IMPORT_ERRORS = {
 };
 
 function report(message, error = false) {
-  statusLine.textContent = message;
   statusLine.classList.toggle("error", error);
+  statusLine.setAttribute("role", error ? "alert" : "status");
+  statusLine.setAttribute("aria-live", error ? "assertive" : "polite");
+  if (!message) return statusLine.replaceChildren();
+  const kind = error ? "warning" : message.endsWith("…") ? "info" : "ok";
+  statusLine.replaceChildren(icon(kind), el("span", { text: message }));
+}
+
+const APP_NAME = "Quản lý trung tâm";
+const vnDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join("/") : iso);
+const vnMonth = (ym) => (/^\d{4}-\d{2}$/.test(ym) ? ym.split("-").reverse().join("/") : ym);
+const nfc = (s) => s.trim().normalize("NFC");
+
+function fail(message, control) {
+  report(message, true);
+  markInvalid(control);
+}
+
+class FieldError extends Error {
+  constructor(message, control) {
+    super(message);
+    this.control = control;
+  }
+}
+
+function markInvalid(control) {
+  control.setAttribute("aria-invalid", "true");
+  control.setAttribute("aria-describedby", "status");
+  control.addEventListener(
+    "input",
+    () => {
+      control.removeAttribute("aria-invalid");
+      control.removeAttribute("aria-describedby");
+    },
+    { once: true },
+  );
+  control.focus();
+}
+
+// Hộp thoại xác nhận cho hành động không đảo ngược: nêu đối tượng và hậu quả; Esc hoặc "Giữ lại" là hủy; focus trả về nút đã mở.
+function confirmAction({ title, body, confirmLabel, cancelLabel = "Giữ lại" }) {
+  return new Promise((resolve) => {
+    const dialog = el("dialog", {
+      class: "confirm",
+      "aria-labelledby": "confirm-title",
+      "aria-describedby": "confirm-body",
+    });
+    let answer = false;
+    dialog.append(
+      el("h2", { id: "confirm-title", text: title }),
+      el("p", { id: "confirm-body", text: body }),
+      el(
+        "div",
+        { class: "confirm-actions" },
+        el("button", { type: "button", autofocus: "", text: cancelLabel, onclick: () => dialog.close() }),
+        el("button", {
+          type: "button",
+          class: "danger",
+          text: confirmLabel,
+          onclick: () => {
+            answer = true;
+            dialog.close();
+          },
+        }),
+      ),
+    );
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(answer);
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+  });
 }
 
 function el(tag, props = {}, ...kids) {
@@ -158,6 +229,26 @@ const ICONS = {
     "M4 7.5V17a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6.5A2.5 2.5 0 0 1 4 7.5Z",
     "M16 13.5h.01",
   ],
+  ok: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M8.5 12.5 11 15l4.5-5"],
+  info: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 11v5", "M12 8h.01"],
+  warning: [
+    "M10.3 4.1 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.1a2 2 0 0 0-3.4 0Z",
+    "M12 9.5v4",
+    "M12 17h.01",
+  ],
+  sun: [
+    "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+    "M12 2v2",
+    "M12 20v2",
+    "M4.9 4.9l1.4 1.4",
+    "M17.7 17.7l1.4 1.4",
+    "M2 12h2",
+    "M20 12h2",
+    "M4.9 19.1l1.4-1.4",
+    "M17.7 6.3l1.4-1.4",
+  ],
+  moon: ["M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"],
+  auto: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 3v18", "M12 3a9 9 0 0 1 0 18Z"],
 };
 
 function icon(name) {
@@ -206,18 +297,29 @@ async function api(path, body) {
   return json;
 }
 
+let busy = false;
+
+// Chạy một thao tác: khoá mọi nút (chống gửi hai lần), báo tiến độ, giữ nguyên dữ liệu đã nhập khi lỗi. Trả về true khi thành công.
 async function guarded(task, working = "Đang xử lý…") {
+  if (busy) return false;
+  busy = true;
   const buttons = document.querySelectorAll("button");
   for (const b of buttons) b.disabled = true;
   report(working);
   try {
     await task();
+    return true;
   } catch (e) {
     report(e instanceof TypeError ? "Mất kết nối. Hãy kiểm tra mạng và thử lại." : e.message, true);
+    if (e instanceof FieldError) markInvalid(e.control);
+    return false;
   } finally {
+    busy = false;
     for (const b of buttons) b.disabled = false;
   }
 }
+
+const reload = (name) => guarded(() => show(name), "Đang tải…").then((ok) => ok && report(""));
 
 function signOut(message = "") {
   token = "";
@@ -229,6 +331,7 @@ function signOut(message = "") {
   $("login-panel").hidden = false;
   $("workspace").hidden = true;
   $("who").hidden = true;
+  document.title = `Đăng nhập · ${APP_NAME}`;
   report(message, Boolean(message));
 }
 
@@ -253,8 +356,21 @@ function cell(c) {
   return tone ? el("td", {}, el("span", { class: `badge ${tone}`, text })) : el("td", { text });
 }
 
-function table(headers, rows, emptyText) {
-  if (rows.length === 0) return el("p", { class: "muted empty", text: emptyText });
+function emptyState(text, hint) {
+  return el(
+    "div",
+    { class: "muted empty" },
+    el("strong", { text }),
+    ...(hint ? [el("span", { text: hint })] : []),
+  );
+}
+
+function notice(text, attrs = {}) {
+  return el("p", { class: "warn notice", ...attrs }, icon("warning"), el("span", { text }));
+}
+
+function table(headers, rows, emptyText, hint) {
+  if (rows.length === 0) return emptyState(emptyText, hint);
   const head = el("tr", {}, ...headers.map((h) => el("th", { scope: "col", text: h })));
   const body = rows.map((r) => el("tr", {}, ...r.map(cell)));
   // Bảng rộng hơn màn hình cuộn ngang: vùng cuộn phải focus được bằng bàn phím (axe: scrollable-region-focusable).
@@ -285,12 +401,12 @@ const VIEWS = {
       { class: "card", method: "post" },
       el("h2", { text: "Thêm cơ sở" }),
       ...field("b-name", "Tên cơ sở", { attrs: { required: "", maxlength: "200" } }),
-      el("button", { type: "submit", class: "primary", text: "Thêm" }),
+      el("button", { type: "submit", class: "primary", text: "Thêm cơ sở" }),
     );
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       guarded(async () => {
-        await api("/v1/branches", { name: $("b-name").value.trim() });
+        await api("/v1/branches", { name: nfc($("b-name").value) });
         await show("branches");
         report("Đã thêm cơ sở.");
       });
@@ -304,6 +420,7 @@ const VIEWS = {
           ["Cơ sở"],
           items.map((b) => [b.name]),
           "Chưa có cơ sở nào.",
+          "Dùng biểu mẫu phía trên để thêm cơ sở đầu tiên.",
         ),
       ),
     );
@@ -316,12 +433,12 @@ const VIEWS = {
       { class: "card", method: "post" },
       el("h2", { text: "Thêm giáo viên" }),
       ...field("t-name", "Họ tên", { attrs: { required: "", maxlength: "200" } }),
-      el("button", { type: "submit", class: "primary", text: "Thêm" }),
+      el("button", { type: "submit", class: "primary", text: "Thêm giáo viên" }),
     );
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       guarded(async () => {
-        await api("/v1/teachers", { full_name: $("t-name").value.trim() });
+        await api("/v1/teachers", { full_name: nfc($("t-name").value) });
         await show("teachers");
         report("Đã thêm giáo viên.");
       });
@@ -335,6 +452,7 @@ const VIEWS = {
           ["Họ tên"],
           items.map((t) => [t.full_name]),
           "Chưa có giáo viên nào.",
+          "Dùng biểu mẫu phía trên để thêm giáo viên đầu tiên.",
         ),
       ),
     );
@@ -360,7 +478,7 @@ const VIEWS = {
     );
     const [roleLabel, role] = field("u-role", "Vai trò", { tag: "select" });
     role.append(...Object.entries(ROLE_LABEL).map(([v, t]) => el("option", { value: v, text: t })));
-    form.append(roleLabel, role, el("button", { type: "submit", class: "primary", text: "Tạo" }));
+    form.append(roleLabel, role, el("button", { type: "submit", class: "primary", text: "Tạo tài khoản" }));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       guarded(async () => {
@@ -432,7 +550,7 @@ const VIEWS = {
           const sessions = sess.value.split(/\s+/).filter(Boolean);
           await api("/v1/classes", {
             branch_id: $("c-branch").value,
-            name: $("c-name").value.trim(),
+            name: nfc($("c-name").value),
             tuition_rule: rule,
             sessions,
           });
@@ -448,7 +566,20 @@ const VIEWS = {
       RULE_LABEL[c.tuition_rule.type] ?? "",
       `${fmt.format(c.tuition_rule.amount_vnd ?? c.tuition_rule.total_vnd ?? 0)} đ`,
     ]);
-    view.append(el("div", { class: "card" }, table(["Lớp", "Học phí", "Số tiền"], rows, "Chưa có lớp nào.")));
+    view.append(
+      el(
+        "div",
+        { class: "card" },
+        table(
+          ["Lớp", "Học phí", "Số tiền"],
+          rows,
+          "Chưa có lớp nào.",
+          me.role === "manager"
+            ? "Dùng biểu mẫu phía trên để thêm lớp đầu tiên."
+            : "Quản lý sẽ thêm lớp cho bạn.",
+        ),
+      ),
+    );
   },
 
   async students(view) {
@@ -462,14 +593,14 @@ const VIEWS = {
         ...branchSelect("s-branch", branches),
         ...field("s-name", "Họ tên", { attrs: { required: "", maxlength: "200" } }),
         ...field("s-birth", "Ngày sinh", { attrs: { type: "date", required: "" } }),
-        el("button", { type: "submit", class: "primary", text: "Thêm" }),
+        el("button", { type: "submit", class: "primary", text: "Thêm học viên" }),
       );
       form.addEventListener("submit", (e) => {
         e.preventDefault();
         guarded(async () => {
           const r = await api("/v1/students", {
             branch_id: $("s-branch").value,
-            full_name: $("s-name").value.trim(),
+            full_name: nfc($("s-name").value),
             birth_date: $("s-birth").value,
           });
           await show("students");
@@ -525,7 +656,7 @@ const VIEWS = {
         csvLabel,
         csv,
         el("button", { type: "button", text: "Kiểm tra trước", onclick: () => run(true) }),
-        el("button", { type: "submit", class: "primary", text: "Nhập" }),
+        el("button", { type: "submit", class: "primary", text: "Nhập học viên" }),
         result,
       );
       importCard.addEventListener("submit", (e) => {
@@ -534,7 +665,7 @@ const VIEWS = {
       });
       view.append(el("div", { class: "grid" }, form, importCard));
     }
-    const rows = items.map((s) => [s.full_name, s.birth_date, STATUS_LABEL[s.status] ?? s.status]);
+    const rows = items.map((s) => [s.full_name, vnDate(s.birth_date), STATUS_LABEL[s.status] ?? s.status]);
     view.append(
       el(
         "div",
@@ -543,6 +674,11 @@ const VIEWS = {
           ["Họ tên", "Ngày sinh", "Trạng thái"],
           rows,
           me.role === "parent" ? "Chưa có con được liên kết với tài khoản này." : "Chưa có học viên nào.",
+          me.role === "parent"
+            ? "Hãy liên hệ trung tâm để được liên kết với hồ sơ của con."
+            : me.role === "manager"
+              ? "Thêm học viên bằng biểu mẫu phía trên hoặc nhập từ CSV."
+              : "Quản lý sẽ thêm học viên.",
         ),
       ),
     );
@@ -567,7 +703,7 @@ const VIEWS = {
     const items = (await api("/v1/invoices")).items;
     const rows = items.map((i) => [
       names.get(i.student_id) ?? "",
-      i.period,
+      vnMonth(i.period),
       money(i.amount_vnd),
       INVOICE_STATUS[i.status] ?? i.status,
       i.payment_code,
@@ -576,13 +712,20 @@ const VIEWS = {
             type: "button",
             class: "quiet",
             text: "Hủy phiếu",
-            "aria-label": `Hủy phiếu kỳ ${i.period} của ${names.get(i.student_id) ?? ""}`,
-            onclick: () =>
+            "aria-label": `Hủy phiếu kỳ ${vnMonth(i.period)} của ${names.get(i.student_id) ?? ""}`,
+            onclick: async () => {
+              const ok = await confirmAction({
+                title: "Hủy phiếu học phí?",
+                body: `Phiếu kỳ ${vnMonth(i.period)} của ${names.get(i.student_id) ?? "học viên"} (${money(i.amount_vnd)}) sẽ chuyển sang "Đã hủy" và không khôi phục được.`,
+                confirmLabel: "Hủy phiếu",
+              });
+              if (!ok) return;
               guarded(async () => {
                 await api(`/v1/invoices/${i.id}/void`, {});
                 await show("invoices");
                 report("Đã hủy phiếu.");
-              }),
+              });
+            },
           })
         : "",
     ]);
@@ -591,7 +734,12 @@ const VIEWS = {
       el(
         "div",
         { class: "card" },
-        table(["Học viên", "Kỳ", "Số tiền", "Trạng thái", "Mã chuyển khoản", ""], rows, "Chưa có phiếu nào."),
+        table(
+          ["Học viên", "Kỳ", "Số tiền", "Trạng thái", "Mã chuyển khoản", ""],
+          rows,
+          "Chưa có phiếu học phí nào.",
+          "Chọn kỳ rồi bấm “Sinh phiếu” ở biểu mẫu phía trên.",
+        ),
       ),
     );
   },
@@ -602,7 +750,7 @@ const VIEWS = {
       el(
         "div",
         { class: "card" },
-        el("p", { text: `Tổng nợ tính đến ${r.as_of}: ${money(r.total_vnd)}` }),
+        el("p", { text: `Tổng nợ tính đến ${vnDate(r.as_of)}: ${money(r.total_vnd)}` }),
         table(
           ["Nhóm tuổi nợ", "Số phiếu", "Số tiền"],
           r.buckets.map((b) => [BUCKET_LABEL[b.bucket] ?? b.bucket, b.count, money(b.total_vnd)]),
@@ -615,8 +763,9 @@ const VIEWS = {
         el("h2", { text: "Học viên còn nợ" }),
         table(
           ["Học viên", "Còn nợ", "Kỳ cũ nhất", "Số ngày quá hạn"],
-          r.items.map((i) => [i.full_name, money(i.unpaid_vnd), i.oldest_period, i.days_overdue]),
+          r.items.map((i) => [i.full_name, money(i.unpaid_vnd), vnMonth(i.oldest_period), i.days_overdue]),
           "Không có khoản nợ nào.",
+          "Mọi phiếu đã thu hoặc chưa đến hạn.",
         ),
       ),
     );
@@ -647,16 +796,16 @@ const VIEWS = {
       ...Object.entries(REASON_LABEL).map(([v, t]) => el("option", { value: v, text: t })),
     );
     reason.value = filterReason;
-    filters.append(sl, status, rl, reason, el("button", { type: "submit", text: "Lọc" }));
+    filters.append(sl, status, rl, reason, el("button", { type: "submit", text: "Lọc giao dịch" }));
     filters.addEventListener("submit", (e) => {
       e.preventDefault();
       sessionStorage.setItem("exc-status", $("f-status").value);
       sessionStorage.setItem("exc-reason", $("f-reason").value);
-      guarded(() => show("exceptions"), "Đang tải…").then(() => report(""));
+      reload("exceptions");
     });
     const panel = el("div", { id: "exc-panel", "aria-live": "polite" });
     const invoiceLabel = (i) =>
-      `${names.get(i.student_id) ?? "?"} · ${i.period} · ${money(i.amount_vnd)} · ${i.payment_code}`;
+      `${names.get(i.student_id) ?? "?"} · ${vnMonth(i.period)} · ${money(i.amount_vnd)} · ${i.payment_code}`;
     const openPanel = (x) => {
       const rows = el("div", { id: "alloc-rows" });
       const addRow = (invoiceId, amount) => {
@@ -679,16 +828,28 @@ const VIEWS = {
       };
       addRow(x.invoice_id && unpaid.some((i) => i.id === x.invoice_id) ? x.invoice_id : "", x.amount_vnd);
       const note = el("textarea", { id: "exc-note", rows: "2", maxlength: "2000", "aria-label": "Ghi chú" });
-      const assign = () =>
+      const txn = `${money(x.amount_vnd)} ngày ${vnDate(x.transaction_day)}`;
+      const assign = async () => {
+        const allocations = [...rows.children].map((r) => ({
+          invoice_id: r.querySelector("select").value,
+          amount_vnd: Number(r.querySelector("input").value),
+        }));
+        const missing = [...rows.children].find((r) => !r.querySelector("select").value);
+        if (missing) return fail("Hãy chọn phiếu cho từng dòng.", missing.querySelector("select"));
+        const total = allocations.reduce((n, a) => n + a.amount_vnd, 0);
+        if (total !== x.amount_vnd)
+          return fail(
+            `Tổng ${money(total)} phải bằng số tiền giao dịch ${money(x.amount_vnd)}. Hãy sửa số tiền ở các dòng.`,
+            rows.querySelector("input"),
+          );
+        const ok = await confirmAction({
+          title: "Gán giao dịch vào phiếu?",
+          body: `Giao dịch ${txn} sẽ được ghi nhận thu cho ${allocations.length} phiếu và tạo bút toán trong sổ công nợ.`,
+          confirmLabel: "Gán vào phiếu",
+          cancelLabel: "Quay lại",
+        });
+        if (!ok) return;
         guarded(async () => {
-          const allocations = [...rows.children].map((r) => ({
-            invoice_id: r.querySelector("select").value,
-            amount_vnd: Number(r.querySelector("input").value),
-          }));
-          if (allocations.some((a) => !a.invoice_id)) throw new Error("Hãy chọn phiếu cho từng dòng.");
-          const total = allocations.reduce((n, a) => n + a.amount_vnd, 0);
-          if (total !== x.amount_vnd)
-            throw new Error(`Tổng ${money(total)} phải bằng số tiền giao dịch ${money(x.amount_vnd)}.`);
           await api(`/v1/payment-exceptions/${x.id}/assign`, {
             allocations,
             note: note.value.trim() || undefined,
@@ -696,19 +857,29 @@ const VIEWS = {
           await show("exceptions");
           report("Đã gán giao dịch vào phiếu.");
         });
-      const resolve = (outcome) =>
+      };
+      const resolve = async (outcome) => {
+        if (!note.value.trim()) return fail("Hãy ghi chú lý do trước khi xử lý.", note);
+        const refunded = outcome === "refunded_offline";
+        const ok = await confirmAction({
+          title: refunded ? "Ghi nhận đã hoàn tiền ngoài hệ thống?" : "Bỏ qua giao dịch này?",
+          body: `Giao dịch ${txn} sẽ đóng lại ${refunded ? "với trạng thái đã hoàn tiền" : "vì không phải học phí"} và không xử lý lại được trong màn này.`,
+          confirmLabel: refunded ? "Ghi nhận đã hoàn tiền" : "Bỏ qua giao dịch",
+          cancelLabel: "Quay lại",
+        });
+        if (!ok) return;
         guarded(async () => {
-          if (!note.value.trim()) throw new Error("Hãy ghi chú lý do.");
           await api(`/v1/payment-exceptions/${x.id}/resolve`, { outcome, note: note.value.trim() });
           await show("exceptions");
           report("Đã ghi nhận.");
         });
+      };
       panel.replaceChildren(
         el(
           "div",
           { class: "card", role: "group", "aria-label": "Xử lý giao dịch lệch" },
           el("h2", { text: `Xử lý giao dịch ${money(x.amount_vnd)}` }),
-          el("p", { class: "muted", text: `${x.transaction_day} · ${x.content}` }),
+          el("p", { class: "muted", text: `${vnDate(x.transaction_day)} · ${x.content}` }),
           el("p", {
             text: "Gán vào phiếu (thêm dòng để tách cho nhiều phiếu; tổng phải bằng số tiền giao dịch):",
           }),
@@ -733,7 +904,7 @@ const VIEWS = {
       $("exc-note").focus();
     };
     const rows = items.map((x) => [
-      x.transaction_day,
+      vnDate(x.transaction_day),
       money(x.amount_vnd),
       REASON_LABEL[x.reason] ?? x.reason,
       x.content,
@@ -743,7 +914,7 @@ const VIEWS = {
             type: "button",
             class: "quiet",
             text: "Xử lý",
-            "aria-label": `Xử lý giao dịch ${money(x.amount_vnd)} ngày ${x.transaction_day}`,
+            "aria-label": `Xử lý giao dịch ${money(x.amount_vnd)} ngày ${vnDate(x.transaction_day)}`,
             onclick: () => openPanel(x),
           })
         : (x.note ?? ""),
@@ -756,7 +927,12 @@ const VIEWS = {
         table(
           ["Ngày", "Số tiền", "Lý do", "Nội dung chuyển khoản", "Trạng thái", ""],
           rows,
-          "Không có giao dịch lệch nào.",
+          filterReason || filterStatus !== "open"
+            ? "Không có giao dịch nào khớp bộ lọc."
+            : "Không có giao dịch lệch nào đang chờ xử lý.",
+          filterReason || filterStatus !== "open"
+            ? "Thử đổi bộ lọc hoặc chọn “Tất cả”."
+            : "Giao dịch ngân hàng không khớp phiếu nào sẽ hiện ở đây để bạn xử lý.",
         ),
       ),
       panel,
@@ -771,11 +947,11 @@ const VIEWS = {
     const [dl, dayInput] = field("att-day", "Ngày (giờ Việt Nam)", {
       attrs: { type: "date", value: day, required: "" },
     });
-    form.append(dl, dayInput, el("button", { type: "submit", text: "Xem" }));
+    form.append(dl, dayInput, el("button", { type: "submit", text: "Xem buổi học" }));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       sessionStorage.setItem("att-day", $("att-day").value);
-      guarded(() => show("attendance"), "Đang tải…").then(() => report(""));
+      reload("attendance");
     });
     const panel = el("div", { id: "att-panel", "aria-live": "polite" });
     const open = async (s) => {
@@ -798,7 +974,11 @@ const VIEWS = {
               status: document.querySelector(`input[name="att-${r.student_id}"]:checked`)?.value,
             }))
             .filter((m) => m.status);
-          if (marks.length === 0) throw new Error("Hãy chọn trạng thái cho ít nhất một học viên.");
+          if (marks.length === 0)
+            throw new FieldError(
+              "Hãy chọn trạng thái cho ít nhất một học viên rồi lưu lại.",
+              document.querySelector("#att-panel input[type=radio]"),
+            );
           await api(`/v1/classes/${s.class_id}/sessions/${s.session_date}/attendance`, { marks });
           await show("attendance");
           report(`Đã lưu điểm danh ${marks.length}/${detail.roster.length} học viên.`);
@@ -814,7 +994,7 @@ const VIEWS = {
         el(
           "div",
           { class: "card", role: "group", "aria-label": "Điểm danh buổi học" },
-          el("h2", { text: `${detail.class_name} · ${detail.session_date}` }),
+          el("h2", { text: `${detail.class_name} · ${vnDate(detail.session_date)}` }),
           detail.roster.length === 0
             ? el("p", { class: "muted", text: "Chưa có học viên nào đang học lớp này vào ngày này." })
             : el("div", {}, ...groups),
@@ -842,12 +1022,17 @@ const VIEWS = {
                 type: "button",
                 class: "att-session",
                 text: `${s.class_name} — ${s.marked}/${s.enrolled} học viên đã điểm danh`,
-                onclick: () => guarded(() => open(s), "Đang tải…").then(() => report("")),
+                onclick: () => guarded(() => open(s), "Đang tải…").then((ok) => ok && report("")),
               }),
             ),
           ),
         )
-      : el("p", { class: "muted", text: "Không có buổi học nào trong ngày này." });
+      : emptyState(
+          "Không có buổi học nào trong ngày này.",
+          me.role === "manager"
+            ? "Chọn ngày khác hoặc thêm buổi học ở biểu mẫu phía dưới."
+            : "Chọn ngày khác để xem buổi học của bạn.",
+        );
     view.append(form, el("div", { class: "card" }, list), panel);
     if (me.role !== "manager") return;
     const classes = (await api("/v1/classes")).items;
@@ -882,7 +1067,11 @@ const VIEWS = {
           dates.push(d.toISOString().slice(0, 10));
           d = new Date(d.getTime() + 7 * 86_400_000);
         }
-        if (dates.length === 0 || dates.length > 400) throw new Error("Khoảng ngày chưa hợp lệ.");
+        if (dates.length === 0 || dates.length > 400)
+          throw new FieldError(
+            "Khoảng ngày chưa hợp lệ: ngày kết thúc phải sau ngày bắt đầu và không quá 400 buổi.",
+            $("s-until"),
+          );
         const r = await api(`/v1/classes/${$("s-class").value}/sessions`, { dates });
         await show("attendance");
         report(`Đã thêm ${r.created} buổi, bỏ qua ${r.skipped} buổi đã có.`);
@@ -904,11 +1093,11 @@ const VIEWS = {
     const [ml, monthInput] = field("ts-month", "Tháng chấm công", {
       attrs: { type: "month", value: month, required: "" },
     });
-    form.append(ml, monthInput, el("button", { type: "submit", text: "Xem" }));
+    form.append(ml, monthInput, el("button", { type: "submit", text: "Xem chấm công" }));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       sessionStorage.setItem("ts-month", $("ts-month").value);
-      guarded(() => show("timesheet"), "Đang tải…").then(() => report(""));
+      reload("timesheet");
     });
     view.append(form);
     if (isManager) {
@@ -922,7 +1111,7 @@ const VIEWS = {
           : allTeachers.map((t) => [t.id, t.full_name]);
         const sel = el("select", {
           id: `ts-t-${i}`,
-          "aria-label": `Giáo viên dạy ${p.class_name} ngày ${p.session_date}`,
+          "aria-label": `Giáo viên dạy ${p.class_name} ngày ${vnDate(p.session_date)}`,
         });
         sel.append(
           ...(options.length ? options : [["", "— chưa có giáo viên —"]]).map(([v, t]) =>
@@ -930,7 +1119,7 @@ const VIEWS = {
           ),
         );
         return [
-          p.session_date,
+          vnDate(p.session_date),
           p.class_name,
           p.marked,
           sel,
@@ -938,10 +1127,11 @@ const VIEWS = {
             type: "button",
             class: "quiet",
             text: "Xác nhận đã dạy",
-            "aria-label": `Xác nhận đã dạy ${p.class_name} ngày ${p.session_date}`,
+            "aria-label": `Xác nhận đã dạy ${p.class_name} ngày ${vnDate(p.session_date)}`,
             onclick: () =>
               guarded(async () => {
-                if (!sel.value) throw new Error("Hãy chọn giáo viên dạy buổi này.");
+                if (!sel.value)
+                  throw new FieldError("Hãy chọn giáo viên dạy buổi này rồi xác nhận lại.", sel);
                 await api(`/v1/classes/${p.class_id}/sessions/${p.session_date}/confirm`, {
                   teacher_id: sel.value,
                 });
@@ -957,7 +1147,12 @@ const VIEWS = {
           { class: "card" },
           el("h2", { text: "Chờ xác nhận" }),
           el("p", { class: "muted", text: "Buổi đã diễn ra và đã có điểm danh nhưng chưa tính công." }),
-          table(["Ngày", "Lớp", "Đã điểm danh", "Giáo viên", ""], rows, "Không có buổi nào chờ xác nhận."),
+          table(
+            ["Ngày", "Lớp", "Đã điểm danh", "Giáo viên", ""],
+            rows,
+            "Không có buổi nào chờ xác nhận.",
+            "Buổi đã điểm danh nhưng chưa tính công sẽ hiện ở đây.",
+          ),
         ),
       );
     }
@@ -966,7 +1161,10 @@ const VIEWS = {
         el(
           "div",
           { class: "card" },
-          el("p", { class: "muted", text: "Chưa có buổi dạy nào được xác nhận trong tháng này." }),
+          emptyState(
+            "Chưa có buổi dạy nào được xác nhận trong tháng này.",
+            "Chọn tháng khác, hoặc điểm danh buổi học rồi xác nhận công.",
+          ),
         ),
       );
       return;
@@ -980,7 +1178,7 @@ const VIEWS = {
           table(
             isManager ? ["Ngày", "Lớp", ""] : ["Ngày", "Lớp"],
             sheet.sessions.map((x) => {
-              const cells = [x.session_date, x.class_name];
+              const cells = [vnDate(x.session_date), x.class_name];
               if (!isManager) return cells;
               return [
                 ...cells,
@@ -988,7 +1186,7 @@ const VIEWS = {
                   type: "button",
                   class: "quiet",
                   text: "Bỏ xác nhận",
-                  "aria-label": `Bỏ xác nhận ${x.class_name} ngày ${x.session_date}`,
+                  "aria-label": `Bỏ xác nhận ${x.class_name} ngày ${vnDate(x.session_date)}`,
                   onclick: () =>
                     guarded(async () => {
                       await api(`/v1/classes/${x.class_id}/sessions/${x.session_date}/unconfirm`, {});
@@ -1016,11 +1214,11 @@ const VIEWS = {
     const [ml, monthInput] = field("pay-month", "Tháng tính lương", {
       attrs: { type: "month", value: month, required: "" },
     });
-    form.append(ml, monthInput, el("button", { type: "submit", text: "Xem" }));
+    form.append(ml, monthInput, el("button", { type: "submit", text: "Xem bảng lương" }));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       sessionStorage.setItem("pay-month", $("pay-month").value);
-      guarded(() => show("payroll"), "Đang tải…").then(() => report(""));
+      reload("payroll");
     });
     view.append(form);
     let pay;
@@ -1029,7 +1227,11 @@ const VIEWS = {
     } catch (err) {
       if (!isManager && err.code === "not_found") {
         view.append(
-          el("div", { class: "card" }, el("p", { class: "muted", text: "Tháng này chưa chốt lương." })),
+          el(
+            "div",
+            { class: "card" },
+            emptyState("Tháng này chưa chốt lương.", "Phiếu lương hiện ra khi quản lý chốt kỳ."),
+          ),
         );
         return;
       }
@@ -1055,7 +1257,7 @@ const VIEWS = {
         el(
           "div",
           { class: "card" },
-          el("p", { class: "muted", text: "Chưa có buổi dạy nào được tính công." }),
+          emptyState("Chưa có buổi dạy nào được tính công.", "Xác nhận công ở màn Chấm công để tính lương."),
         ),
       );
     }
@@ -1072,17 +1274,13 @@ const VIEWS = {
       );
       if (i.unpriced_sessions > 0) {
         card.append(
-          el("p", {
-            class: "warn",
+          notice(`${i.unpriced_sessions} buổi chưa có đơn giá. Hãy khai đơn giá trước khi khoá kỳ.`, {
             role: "alert",
-            text: `${i.unpriced_sessions} buổi chưa có đơn giá. Hãy khai đơn giá trước khi khoá kỳ.`,
           }),
         );
       }
       if (i.net_vnd < 0) {
-        card.append(
-          el("p", { class: "warn", role: "alert", text: "Thực lĩnh đang âm. Hãy kiểm tra khấu trừ." }),
-        );
+        card.append(notice("Thực lĩnh đang âm. Hãy kiểm tra khấu trừ.", { role: "alert" }));
       }
       if (i.adjustments.length > 0) {
         card.append(
@@ -1119,7 +1317,7 @@ const VIEWS = {
           table(
             ["Ngày", "Lớp", "Đơn giá"],
             i.detail.map((x) => [
-              x.session_date,
+              vnDate(x.session_date),
               x.class_name,
               x.rate_vnd === null ? "Chưa có đơn giá" : money(x.rate_vnd),
             ]),
@@ -1167,7 +1365,7 @@ const VIEWS = {
           await api(`/v1/payroll/${month}/adjustments`, {
             teacher_id: ts.value,
             kind: ks.value,
-            label: li.value.trim(),
+            label: nfc(li.value),
             amount_vnd: Number(ai.value),
           });
           await show("payroll");
@@ -1188,14 +1386,15 @@ const VIEWS = {
             type: "button",
             class: "primary",
             text: `Khoá lương tháng ${month}`,
-            onclick: () =>
+            onclick: async () => {
+              const ok = await confirmAction({
+                title: `Khoá lương tháng ${month}?`,
+                body: "Sau khi khoá không sửa được công, phụ cấp và khấu trừ của tháng này nữa.",
+                confirmLabel: "Khoá kỳ lương",
+                cancelLabel: "Chưa khoá",
+              });
+              if (!ok) return;
               guarded(async () => {
-                if (
-                  !confirm(
-                    `Khoá lương tháng ${month}? Sau khi khoá không sửa được công và phụ cấp của tháng này.`,
-                  )
-                )
-                  return;
                 try {
                   await api(`/v1/payroll/${month}/lock`, {});
                 } catch (err) {
@@ -1208,7 +1407,8 @@ const VIEWS = {
                 }
                 await show("payroll");
                 report("Đã khoá kỳ lương.");
-              }),
+              });
+            },
           }),
         ),
       );
@@ -1252,7 +1452,7 @@ const VIEWS = {
     const history = [];
     for (const t of teachers) {
       for (const r of (await api(`/v1/teachers/${t.id}/rates`)).items) {
-        history.push([t.full_name, r.effective_from, money(r.rate_vnd)]);
+        history.push([t.full_name, vnDate(r.effective_from), money(r.rate_vnd)]);
       }
     }
     view.append(
@@ -1260,7 +1460,12 @@ const VIEWS = {
         "div",
         { class: "card" },
         el("h2", { text: "Lịch sử đơn giá" }),
-        table(["Giáo viên", "Từ ngày", "Đơn giá"], history, "Chưa khai đơn giá nào."),
+        table(
+          ["Giáo viên", "Từ ngày", "Đơn giá"],
+          history,
+          "Chưa khai đơn giá nào.",
+          "Dùng biểu mẫu phía trên để khai đơn giá cho giáo viên.",
+        ),
       ),
     );
   },
@@ -1273,11 +1478,11 @@ const VIEWS = {
     const [dl, dayInput] = field("r-day", "Ngày (giờ Việt Nam)", {
       attrs: { type: "date", value: day, required: "" },
     });
-    form.append(dl, dayInput, el("button", { type: "submit", text: "Xem" }));
+    form.append(dl, dayInput, el("button", { type: "submit", text: "Xem đối soát" }));
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       sessionStorage.setItem("rec-day", $("r-day").value);
-      guarded(() => show("reconcile"), "Đang tải…").then(() => report(""));
+      reload("reconcile");
     });
     const lines = [
       ["Tổng tiền vào", r.total_in_vnd],
@@ -1289,19 +1494,15 @@ const VIEWS = {
     const closeCard = el(
       "div",
       { class: "card" },
-      el("p", { text: r.locked ? `Ngày ${day} đã khoá.` : `Ngày ${day} chưa khoá.` }),
+      el("p", { text: r.locked ? `Ngày ${vnDate(day)} đã khoá.` : `Ngày ${vnDate(day)} chưa khoá.` }),
     );
     if (!r.locked) {
       const warn = r.open_exceptions_vnd > 0;
-      const confirmBox = el("input", { type: "checkbox", id: "r-confirm" });
       if (warn) {
         closeCard.append(
-          el("p", {
-            class: "muted",
-            text: `Còn ${money(r.open_exceptions_vnd)} giao dịch lệch chưa xử lý. Sau khi khoá, những giao dịch này không xử lý được nữa (cần bút toán điều chỉnh).`,
-          }),
-          confirmBox,
-          el("label", { for: "r-confirm", text: "Tôi hiểu và vẫn muốn khoá ngày" }),
+          notice(
+            `Còn ${money(r.open_exceptions_vnd)} giao dịch lệch chưa xử lý. Sau khi khoá, những giao dịch này không xử lý được nữa (cần bút toán điều chỉnh).`,
+          ),
         );
       }
       closeCard.append(
@@ -1309,13 +1510,22 @@ const VIEWS = {
           type: "button",
           class: "primary",
           text: "Khoá ngày",
-          onclick: () =>
+          onclick: async () => {
+            const ok = await confirmAction({
+              title: `Khoá ngày ${vnDate(day)}?`,
+              body: warn
+                ? `Còn ${money(r.open_exceptions_vnd)} giao dịch lệch chưa xử lý; sau khi khoá sẽ không xử lý được nữa và cần bút toán điều chỉnh.`
+                : "Sau khi khoá không sửa được số liệu của ngày này.",
+              confirmLabel: warn ? "Vẫn khoá ngày" : "Khoá ngày",
+              cancelLabel: "Chưa khoá",
+            });
+            if (!ok) return;
             guarded(async () => {
-              if (warn && !$("r-confirm").checked) throw new Error("Hãy tick xác nhận trước khi khoá ngày.");
               await api(`/v1/reconciliation/${day}/close`, {});
               await show("reconcile");
               report("Đã khoá ngày.");
-            }),
+            });
+          },
         }),
       );
     }
@@ -1359,7 +1569,12 @@ const VIEWS = {
   async ledger(view) {
     const pay = await api("/v1/parent/payments");
     if (pay.children.length === 0) {
-      view.append(el("p", { class: "muted", text: "Chưa có con được liên kết với tài khoản này." }));
+      view.append(
+        emptyState(
+          "Chưa có con được liên kết với tài khoản này.",
+          "Hãy liên hệ trung tâm để được liên kết với hồ sơ của con.",
+        ),
+      );
       return;
     }
     const qrSvg = (qr, label) => {
@@ -1376,19 +1591,19 @@ const VIEWS = {
         y: -quiet,
         width: qr.size + 2 * quiet,
         height: qr.size + 2 * quiet,
-        fill: "#fff",
+        fill: "#fff", // ui-guard: fixed — QR phải đen trên trắng ở mọi theme để máy quét đọc được
       }))
         back.setAttribute(k, String(v));
       const dark = document.createElementNS(ns, "path");
       dark.setAttribute("d", qr.path);
-      dark.setAttribute("fill", "#000");
+      dark.setAttribute("fill", "#000"); // ui-guard: fixed
       svg.append(back, dark);
       return svg;
     };
     const transfer = (inv) => {
       const label = `Mã QR chuyển khoản ${money(inv.outstanding_vnd)}, nội dung ${inv.payment_code}`;
       const lines = [
-        el("p", { text: `Học phí kỳ ${inv.period}: ${money(inv.amount_vnd)}` }),
+        el("p", { text: `Học phí kỳ ${vnMonth(inv.period)}: ${money(inv.amount_vnd)}` }),
         ...(inv.outstanding_vnd < inv.amount_vnd
           ? [
               el("p", {
@@ -1421,7 +1636,12 @@ const VIEWS = {
           el("p", { text: `Còn nợ: ${money(l.balance_vnd)}` }),
           ...(k.invoices.length
             ? [el("h3", { text: "Cần đóng" }), ...k.invoices.map(transfer)]
-            : [el("p", { class: "muted", text: "Không có khoản nào cần đóng." })]),
+            : [
+                emptyState(
+                  "Không có khoản nào cần đóng.",
+                  "Khi có phiếu học phí mới, mã chuyển khoản hiện ở đây.",
+                ),
+              ]),
           el("h3", { text: "Sổ phát sinh" }),
           table(
             ["Loại", "Số tiền"],
@@ -1438,12 +1658,54 @@ async function show(name) {
   const view = $("view");
   // Mỗi lần mở màn có một vùng chứa riêng: màn cũ còn đang tải dữ liệu khi người dùng chuyển màn thì
   // phần vẽ muộn của nó rơi vào vùng đã bị gỡ khỏi DOM, không chen vào màn mới.
-  const panel = el("div", { class: "view-body" });
-  view.replaceChildren(el("h1", { text: TITLES[name][me.role] }), panel);
+  const title = TITLES[name][me.role];
+  const panel = el("div", { class: "view-body", "aria-busy": "true" });
+  view.replaceChildren(el("h1", { text: title, tabindex: "-1" }), panel);
+  document.title = `${title} · ${APP_NAME}`;
   for (const b of $("menu").children) b.toggleAttribute("aria-current", b.dataset.view === name);
   for (const b of $("menu").children) if (b.dataset.view === name) b.setAttribute("aria-current", "page");
-  await VIEWS[name](panel);
+  // Dựng vào vùng đệm rồi thay một lần: màn không bị nhấp nháy từng phần; chậm hơn 150 ms thì hiện khung chờ giữ chỗ.
+  const stage = el("div");
+  const timer = setTimeout(() => panel.replaceChildren(skeleton()), 150);
+  try {
+    await VIEWS[name](stage);
+    if (panel.isConnected) panel.replaceChildren(...stage.childNodes);
+  } catch (e) {
+    if (panel.isConnected) {
+      const message = e instanceof TypeError ? "Mất kết nối. Hãy kiểm tra mạng và thử lại." : e.message;
+      panel.replaceChildren(
+        el(
+          "div",
+          { class: "card error-card" },
+          el("h2", { text: "Chưa tải được màn hình này" }),
+          el("p", { text: message }),
+          el("button", { type: "button", class: "primary", text: "Thử lại", onclick: () => reload(name) }),
+        ),
+      );
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    panel.removeAttribute("aria-busy");
+  }
 }
+
+function skeleton() {
+  return el(
+    "div",
+    { class: "card skeleton", "aria-hidden": "true" },
+    el("div", { class: "skeleton-line short" }),
+    el("div", { class: "skeleton-line tall" }),
+    el("div", { class: "skeleton-line" }),
+    el("div", { class: "skeleton-line" }),
+  );
+}
+
+const focusTitle = () => {
+  syncMenuScroll();
+  scrollTo(0, 0);
+  $("view").querySelector("h1")?.focus({ preventScroll: true });
+};
 
 function openWorkspace() {
   $("content-status-slot").append(statusLine);
@@ -1459,14 +1721,28 @@ function openWorkspace() {
         {
           type: "button",
           "data-view": n,
-          onclick: () => guarded(() => show(n), "Đang tải…").then(() => report("")),
+          onclick: () =>
+            guarded(() => show(n), "Đang tải…").then((ok) => {
+              if (ok) report("");
+              focusTitle();
+            }),
         },
         icon(n),
         el("span", { text: TITLES[n][me.role] }),
       ),
     ),
   );
+  syncMenuScroll();
 }
+
+// Menu cuộn ngang ở màn hẹp phải focus được để cuộn bằng bàn phím (UX-A11Y-001, axe scrollable-region-focusable).
+function syncMenuScroll() {
+  for (const box of [$("menu"), document.querySelector(".sidebar")]) {
+    if (box.scrollWidth > box.clientWidth || box.scrollHeight > box.clientHeight) box.tabIndex = 0;
+    else box.removeAttribute("tabindex");
+  }
+}
+addEventListener("resize", syncMenuScroll);
 
 $("login-form").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -1478,7 +1754,8 @@ $("login-form").addEventListener("submit", (e) => {
       credentials: "omit",
       redirect: "error",
     });
-    if (r.status === 401) throw new Error("Email hoặc mật khẩu chưa đúng.");
+    if (r.status === 401)
+      throw new FieldError("Email hoặc mật khẩu chưa đúng. Hãy kiểm tra rồi nhập lại.", $("password"));
     if (!r.ok)
       throw new Error(ERRORS[(await r.json().catch(() => ({}))).error] ?? "Đăng nhập chưa hoàn tất.");
     token = (await r.json()).token;
@@ -1487,8 +1764,35 @@ $("login-form").addEventListener("submit", (e) => {
     openWorkspace();
     await show(MENUS[me.role][0]);
     report("");
+    focusTitle();
   }, "Đang đăng nhập…");
 });
 $("logout").addEventListener("click", () => signOut("Đã đăng xuất."));
-const themeColor = getComputedStyle(document.documentElement).getPropertyValue("--surface-page").trim();
-document.querySelector("meta[name=theme-color]")?.setAttribute("content", themeColor);
+
+const THEME_NEXT = { auto: "light", light: "dark", dark: "auto" };
+const THEME_LABEL = { auto: "Tự động", light: "Sáng", dark: "Tối" };
+const THEME_ICON = { auto: "auto", light: "sun", dark: "moon" };
+function syncThemeButtons() {
+  const choice = document.documentElement.dataset.themeChoice ?? "auto";
+  for (const b of document.querySelectorAll(".theme-toggle")) {
+    b.replaceChildren(
+      icon(THEME_ICON[choice]),
+      el("span", { class: "tt-label", text: `Giao diện: ${THEME_LABEL[choice]}` }),
+    );
+  }
+}
+for (const b of document.querySelectorAll(".theme-toggle")) {
+  b.addEventListener("click", () =>
+    globalThis.setThemeChoice(THEME_NEXT[document.documentElement.dataset.themeChoice ?? "auto"]),
+  );
+}
+document.addEventListener("themechange", syncThemeButtons);
+syncThemeButtons();
+
+const netBanner = $("net-banner");
+const syncNetwork = () => {
+  netBanner.hidden = navigator.onLine;
+};
+addEventListener("online", syncNetwork);
+addEventListener("offline", syncNetwork);
+syncNetwork();

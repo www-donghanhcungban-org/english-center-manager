@@ -1,4 +1,4 @@
-# Chữ, nền điều khiển và viền focus theo cách dùng trong app.css.
+# Chữ, nền điều khiển và viền focus theo cách dùng trong app.css; kiểm cho cả theme sáng và tối.
 text-main on surface-page
 text-main on surface-card
 text-main on surface-field
@@ -22,18 +22,24 @@ ring-focus on surface-page min 3
 ring-focus on surface-card min 3
 border-error on surface-error min 3
 primary on surface-notice min 3
-# Thanh bên tối: chữ, chip vai trò, mục đang chọn, viền focus và vạch nhấn.
+border-decorative on surface-card min 1.2
+# Thanh bên tối và nền giới thiệu: chữ, chip vai trò, mục đang chọn, viền focus và vạch nhấn.
 text-on-sidebar on surface-sidebar
 text-on-sidebar-muted on surface-sidebar
 text-on-sidebar on sidebar-hover
-primary-foreground on sidebar-active
-primary-foreground on surface-sidebar
+text-on-sidebar-active on sidebar-active
+text-hero on surface-sidebar
 ring-focus-on-dark on surface-sidebar min 3
 ring-focus-on-dark on sidebar-hover min 3
 accent on surface-sidebar min 3
 accent on sidebar-active min 3
-# Huy hiệu trạng thái.
+# Huy hiệu trạng thái và khung cảnh báo.
 badge-ok-text on badge-ok-bg
-badge-warn-text on badge-warn-bg
+badge-wait-text on badge-wait-bg
 badge-off-text on badge-off-bg
 badge-bad-text on badge-bad-bg
+text-warning on surface-warning
+border-warning on surface-warning min 3
+# Nút nền hành động và viền khi trỏ chuột/chọn.
+text-main on surface-error
+primary on surface-field min 3

@@ -185,6 +185,7 @@ def collection_flows(
         page.locator("#alloc-rows .alloc-row select").select_option(inv_b["id"])
         page.locator("#exc-note").fill(f"Phụ huynh báo miệng: tiền của em Bình {tag}")
         page.get_by_role("button", name="Gán vào phiếu").click()
+        page.locator("dialog.confirm").get_by_role("button", name="Gán vào phiếu").click()
         expect(page.locator("#status")).to_contain_text("Đã gán")
     done.append("B: không mã → mục lệch → gán tay")
 

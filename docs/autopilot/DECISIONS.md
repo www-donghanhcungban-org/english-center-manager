@@ -156,3 +156,10 @@
 - Chọn: Mo pr rethink (trong tran mac dinh max_rethink=1), push ban sua, de reviewer rang sach lai dung tai head moi
 - Lý do (tiêu chí chất lượng cuối): (1) dung va an toan: pr debt doi hoi dong mo cho 🟠/🟢 ngay ca khi da sua, nghich voi thuc te da sua that trong code — rethink phan anh dung: sua that thi review lai cho sach, khong phai ghi no gia (2) van trong tran mac dinh (chua dung lan rethink nao cho PR nay) nen khong pha luat review-1-lan, chi dung dung cho muc dich cua no (3) ket qua cuoi minh bach hon: PR merge voi review sach thuc su, khong con no review treo cho mot PR da dong
 - Đường lùi: Neu rethink bi tu choi (vd het tran that su), quay lai pr debt va ghi hai dong mo trong AUDIT-STATUS.md tham chieu PR #13
+
+### D-023 · 2026-12-07T09:33:33+00:00 · Áp dụng mô-đun 06-design-ux ở mức nào cho app-ui (156 mục UX-*, hầu hết SHOULD)?
+
+- Phương án: (1) Làm toàn bộ mục đo được bằng máy trên trình duyệt thật + guard trong pnpm lint; ghi rõ mục chưa làm/không áp dụng · (2) Tick toàn bộ 156 mục backlog ngay
+- Chọn: Làm toàn bộ mục đo được bằng máy trên trình duyệt thật + guard trong pnpm lint; ghi rõ mục chưa làm/không áp dụng
+- Lý do (tiêu chí chất lượng cuối): Đúng và an toàn: chỉ khai mục có lệnh kiểm chạy lại được (P1); mục AI/biểu đồ không áp dụng; người dùng cần xong UI/UX nhanh để quay lại triển khai Vercel
+- Đường lùi: Bỏ scripts/check-ui-ux-guard.ts khỏi pnpm lint và pack_ux khỏi pack_preview; CSS/JS cũ còn trong git (833f9ea)

@@ -9,7 +9,7 @@
     "node": ">=24.11.0 <25"
   },
   "scripts": {
-    "lint": "biome ci --error-on-warnings .",
+    "lint": "biome ci --error-on-warnings . && node scripts/check-ui-ux-guard.ts",
     "format": "biome format --write .",
     "dev": "node --watch scripts/dev.ts",
     "typecheck": "tsc -p tsconfig.json",

@@ -1,4 +1,4 @@
-// Phục vụ giao diện ứng dụng (src/app-ui/): chỉ ba tài sản có trong bản dựng; đường dẫn từ trình duyệt không bao giờ thành đường dẫn tệp.
+// Phục vụ giao diện ứng dụng (src/app-ui/): chỉ bốn tài sản có trong bản dựng; đường dẫn từ trình duyệt không bao giờ thành đường dẫn tệp.
 import { readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 
@@ -6,6 +6,7 @@ const entries = [
   ["/", "index.html", "text/html"],
   ["/app.css", "app.css", "text/css"],
   ["/app.js", "app.js", "text/javascript"],
+  ["/theme.js", "theme.js", "text/javascript"],
 ] as const;
 const assets = new Map<string, { source: URL; content: Buffer; mime: string }>(
   entries.map(([path, file, mime]) => {
