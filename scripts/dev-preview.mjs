@@ -101,12 +101,18 @@ function localDocker() {
     });
 }
 
+// Bí mật webhook SePay của bản dev: suy ra từ mật khẩu cơ sở dữ liệu cục bộ (không thêm trạng thái mới, không dùng ngoài máy này).
+const sepaySecret = (access) => hash(`sepay-webhook\0${access.database}`);
+// Số tài khoản ngân hàng giả lập của trung tâm owner (khớp ops/dev/seed.mjs).
+const demoBankAccount = "0011223344";
+
 function compose(docker, access, file, image, ...args) {
   docker(["compose", "--env-file", "/dev/null", "-f", file, "-p", project(), ...args], {
     XT_PREVIEW_IMAGE: image,
     XT_PREVIEW_DB_PASSWORD: access.database,
     XT_DEMO_OWNER_PASSWORD: access.owner.password,
     XT_DEMO_GUEST_PASSWORD: access.guest.password,
+    XT_DEMO_SEPAY_SECRET: sepaySecret(access),
   });
 }
 
@@ -218,8 +224,11 @@ async function main(action) {
   if (action === "verify") return verify();
   const state = stateDirectory();
   if (action === "credentials") {
-    const { owner, guest } = readAccess(state);
-    return console.log(JSON.stringify({ owner, guest }));
+    const access = readAccess(state);
+    const { owner, guest } = access;
+    return console.log(
+      JSON.stringify({ owner, guest, sepay: { secret: sepaySecret(access), account: demoBankAccount } }),
+    );
   }
   if (action === "smoke") return smoke(readAccess(state));
   if (action === "stop")

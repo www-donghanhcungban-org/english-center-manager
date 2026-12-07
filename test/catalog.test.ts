@@ -207,7 +207,8 @@ describe("migration lùi", () => {
       expect(await count()).toBe("9");
       // Lùi từng bước tới hết 0006 (các migration sau nó lùi trước).
       const steps: string[] = [];
-      for (let i = 0; i < 10 && (await count()) !== "0"; i++) steps.push(...(await migrate(k, "down")));
+      // Vòng dừng khi bảng đã hết; giới hạn chỉ chặn vòng vô hạn (không phải số migration sau 0006).
+      for (let i = 0; i < 50 && (await count()) !== "0"; i++) steps.push(...(await migrate(k, "down")));
       expect(steps.join()).toContain("0006_catalog");
       expect(await count()).toBe("0");
       await migrate(k, "up");

@@ -72,8 +72,8 @@ Khi xong, chủ trung tâm thử được trên bản dev với dữ liệu gi�
 - [x] `T-013` Giả lập SePay cho dev: `scripts/sepay-sim.ts` gửi payload đúng định dạng tài liệu (tham số mã, số tiền, nội dung tự do) (F-004; sau: T-011; files: scripts/sepay-sim.ts, test/sepay-sim.test.ts) — Gate: `pnpm test test/sepay-sim.test.ts`
 
 ### Lát 4 — Đối soát & E2E (F-005)
-- [ ] `T-014` Danh sách giao dịch lệch: gán tay vào phiếu, tách một giao dịch cho nhiều phiếu, đánh dấu "hoàn tiền ngoài hệ thống", ghi chú; nhật ký người thao tác (F-005, S-002; sau: T-012; topo: review; files: src/exceptions.ts, src/app-ui/exceptions/, test/exceptions.test.ts) — Gate: `pnpm test test/exceptions.test.ts`
-- [ ] `T-015` Đối soát ngày theo giờ Việt Nam: job worker chốt ngày, tổng tiền vào = đã gạch + lệch đang mở + lệch đã xử lý; nhập sao kê CSV để bù giao dịch bị lỡ webhook, chống tính trùng chéo nguồn; báo cáo + khoá ngày (F-005, S-008, S-009; sau: T-012; files: src/reconciliation.ts, src/migrations/0012_reconciliation.ts, test/reconciliation.test.ts) — Gate: `pnpm test test/reconciliation.test.ts`
+- [x] `T-014` Danh sách giao dịch lệch: gán tay vào phiếu, tách một giao dịch cho nhiều phiếu, đánh dấu "hoàn tiền ngoài hệ thống", ghi chú; nhật ký người thao tác (F-005, S-002; sau: T-012; topo: review; files: src/exceptions.ts, src/app-ui/exceptions/, test/exceptions.test.ts) — Gate: `pnpm test test/exceptions.test.ts`
+- [x] `T-015` Đối soát ngày theo giờ Việt Nam: job worker chốt ngày, tổng tiền vào = đã gạch + lệch đang mở + lệch đã xử lý; nhập sao kê CSV để bù giao dịch bị lỡ webhook, chống tính trùng chéo nguồn; báo cáo + khoá ngày (F-005, S-008, S-009; sau: T-012; files: src/reconciliation.ts, src/migrations/0012_reconciliation.ts, test/reconciliation.test.ts) — Gate: `pnpm test test/reconciliation.test.ts`
 - [ ] `T-016` E2E trình duyệt luồng A (thu tự động) và B (lệch → gán tay), phiên mới đọc lại; axe trên các màn kế toán (R-001, R-002; sau: T-010, T-013, T-014, T-015; files: tests_e2e/) — Gate: `bash tests_e2e/preview.sh`
 
 ### Lát 5 — Điểm danh & chấm công (F-006)

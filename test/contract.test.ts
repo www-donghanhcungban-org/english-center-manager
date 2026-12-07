@@ -341,6 +341,75 @@ describe("contract khi chạy", () => {
       await post({ ...ok, accountNumber: "khong-co" }, 200); // tài khoản lạ: vẫn 200 {success:true}, không ghi gì (§3)
       await post({ ...ok, accountNumber: undefined }, 400);
       await post(ok, 401, false);
+      const tk = await loginAs(base, t);
+      const call2 = async (method: string, path: string, spec: string, body: unknown, want: number) => {
+        const r = await call(base, method, path, body, tk);
+        if (r.status !== want) problems.push(`${method} ${path}: ${r.status} ≠ ${want}`);
+        problems.push(
+          ...conforms(
+            schemaFor(spec, method.toLowerCase(), r.status),
+            r.json,
+            `${method} ${path} ${r.status}`,
+          ),
+        );
+        return r.json;
+      };
+      const list = await call2("GET", "/v1/payment-exceptions", "/v1/payment-exceptions", undefined, 200);
+      const ex = (list.items as { id: string }[])[0];
+      await call2("GET", "/v1/payment-exceptions?status=zzz", "/v1/payment-exceptions", undefined, 422);
+      await call2(
+        "POST",
+        "/v1/payment-exceptions/khong-co/assign",
+        "/v1/payment-exceptions/{id}/assign",
+        { invoice_id: "x" },
+        404,
+      );
+      await call2(
+        "POST",
+        `/v1/payment-exceptions/${ex?.id}/resolve`,
+        "/v1/payment-exceptions/{id}/resolve",
+        { outcome: "ignored" },
+        422,
+      );
+      await call2(
+        "POST",
+        `/v1/payment-exceptions/${ex?.id}/resolve`,
+        "/v1/payment-exceptions/{id}/resolve",
+        { outcome: "ignored", note: "thử" },
+        200,
+      );
+      await call2(
+        "POST",
+        `/v1/payment-exceptions/${ex?.id}/resolve`,
+        "/v1/payment-exceptions/{id}/resolve",
+        { outcome: "ignored", note: "thử" },
+        409,
+      );
+      const day = new Date().toISOString().slice(0, 10);
+      await call2("GET", `/v1/reconciliation/${day}`, "/v1/reconciliation/{day}", undefined, 200);
+      await call2("GET", "/v1/reconciliation/xyz", "/v1/reconciliation/{day}", undefined, 422);
+      await call2("POST", "/v1/reconciliation/xyz/close", "/v1/reconciliation/{day}/close", undefined, 422);
+      await call2(
+        "POST",
+        `/v1/reconciliation/${day}/close`,
+        "/v1/reconciliation/{day}/close",
+        undefined,
+        200,
+      );
+      const row = {
+        reference_code: "FT1",
+        transaction_date: "2027-01-04 09:00:00",
+        account_number: "777000111",
+        amount_vnd: 5,
+      };
+      await call2(
+        "POST",
+        "/v1/bank-transactions/import",
+        "/v1/bank-transactions/import",
+        { items: [row] },
+        200,
+      );
+      await call2("POST", "/v1/bank-transactions/import", "/v1/bank-transactions/import", { items: [] }, 422);
       expect(problems).toEqual([]);
     } finally {
       await w.close();

@@ -1,6 +1,7 @@
 // Two isolated demo users in the disposable preview database. Passwords belong to this project only.
 import { createUser } from "../../src/auth.ts";
 import { createDb } from "../../src/db.ts";
+import { registerBankAccount } from "../../src/sepay/webhook.ts";
 
 const url = new URL(process.env.DATABASE_URL);
 if (
@@ -36,6 +37,8 @@ try {
       else if (user.tenant_id !== id) throw new Error("Tài khoản dev không thuộc đúng tenant");
     }
   });
+  // Tài khoản ngân hàng giả lập của trung tâm owner để thử webhook (scripts/sepay-sim.ts, tests_e2e/pack_collection.py).
+  await registerBankAccount(db, users[0][1], "0011223344");
 } finally {
   await db.destroy();
 }

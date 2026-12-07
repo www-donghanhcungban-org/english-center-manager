@@ -11,7 +11,6 @@ export type ExceptionReason =
   | "unknown_code"
   | "multiple_codes"
   | "already_paid"
-  | "invoice_void"
   | "possible_duplicate";
 export type Role = "manager" | "accountant" | "teacher" | "parent";
 
@@ -164,6 +163,15 @@ export interface Database {
     body_sha256: string;
     match_status: Generated<"pending" | "matched" | "exception" | "ignored" | "invalid">;
     received_at: Generated<Date>;
+    recon_day: Generated<string | null>;
+  };
+  reconciliation_days: {
+    tenant_id: Generated<string>;
+    day: string;
+    totals: unknown;
+    computed_at: Generated<Date>;
+    locked_at: Date | null;
+    locked_by: string | null;
   };
   payment_exceptions: {
     id: Generated<string>;

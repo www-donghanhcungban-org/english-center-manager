@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # CI sạch cần một server cho Vitest; dự án đã cấp DATABASE_URL dùng nguyên server và pg tools của dự án.
 set -euo pipefail
-if [[ -n ${DATABASE_URL:-} || ${GITHUB_ACTIONS:-} != true ]]; then exec pnpm exec vitest run "$@"; fi
+# Có DATABASE_URL: dùng nguyên. Không có: dựng Postgres tạm bằng Docker, ở CI và cả cục bộ khi daemon chạy được
+# (gate trước commit chạy trong môi trường không có DATABASE_URL). Không có Docker: vitest tự báo thiếu DATABASE_URL.
+if [[ -n ${DATABASE_URL:-} ]]; then exec pnpm exec vitest run "$@"; fi
+if [[ ${GITHUB_ACTIONS:-} != true ]] && ! docker info >/dev/null 2>&1; then exec pnpm exec vitest run "$@"; fi
 
 export POSTGRES_PASSWORD
 POSTGRES_PASSWORD=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
-echo "::add-mask::$POSTGRES_PASSWORD"
+if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$POSTGRES_PASSWORD"; fi
 image='postgres:17.11-trixie@sha256:2d2b8998d31037bf721cfdf764d76ba74171b4fab3431b7f72c27c56ddbdf9e3'
 container=$(docker run --detach --rm --publish 127.0.0.1::5432 --env POSTGRES_PASSWORD "$image")
 trap 'docker rm --force "$container" >/dev/null' EXIT
