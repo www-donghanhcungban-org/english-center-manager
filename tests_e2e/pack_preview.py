@@ -24,6 +24,7 @@ from pack_attendance import attendance_flow
 from pack_collection import AXE_FILE, collection_flows
 from pack_parent import parent_flow
 from pack_payroll import payroll_flow
+from pack_ux import ux_flows
 
 
 PREVIEW_ORIGIN = "http://127.0.0.1:4317"
@@ -148,6 +149,7 @@ def collection_check(account: dict, sepay: dict) -> list[str]:
                 ),
                 *attendance_flow(browser, PREVIEW_ORIGIN, preview_context, account, axe),
                 *payroll_flow(browser, PREVIEW_ORIGIN, preview_context, account, axe),
+                *ux_flows(browser, PREVIEW_ORIGIN, preview_context, account, axe),
                 *parent_flow(
                     browser, PREVIEW_ORIGIN, preview_context, account, sepay["secret"], sepay["account"], axe
                 ),

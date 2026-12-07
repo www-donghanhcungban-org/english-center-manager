@@ -23,6 +23,7 @@ describe("tài sản giao diện", () => {
     ["/", "text/html"],
     ["/app.css", "text/css"],
     ["/app.js", "text/javascript"],
+    ["/theme.js", "text/javascript"],
   ])("%s được phục vụ với kiểu %s và tiêu đề bảo mật", async (path, mime) => {
     const res = await fetch(base + path);
     expect(res.status).toBe(200);

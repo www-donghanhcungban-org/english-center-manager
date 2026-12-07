@@ -2,15 +2,18 @@
 <html lang="vi">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="" />
-    <title>Quản lý trung tâm</title>
+    <title>Đăng nhập · Quản lý trung tâm</title>
     <link rel="stylesheet" href="/app.css" />
+    <script src="/theme.js"></script>
     <script type="module" src="/app.js"></script>
   </head>
   <body>
     <noscript>Hãy bật JavaScript để sử dụng ứng dụng.</noscript>
     <main id="login-panel" class="login-shell" aria-labelledby="login-title">
+      <a class="skip-link" href="#email">Bỏ qua tới biểu mẫu đăng nhập</a>
       <section class="login-hero" aria-label="Giới thiệu">
         <div class="brand-mark">
           <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
@@ -41,10 +44,12 @@
           <div id="login-status-slot">
             <p id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></p>
           </div>
+          <button type="button" class="quiet theme-toggle"></button>
         </div>
       </section>
     </main>
     <div id="workspace" class="app" hidden>
+      <a class="skip-link" href="#view">Bỏ qua tới nội dung chính</a>
       <aside class="sidebar">
         <div class="brand-mark">
           <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">
@@ -57,10 +62,14 @@
         <nav id="menu" aria-label="Chức năng"></nav>
         <div class="who" id="who" hidden>
           <span id="role-label" class="role-chip"></span>
+          <button type="button" class="quiet theme-toggle"></button>
           <button id="logout" type="button" class="quiet">Đăng xuất</button>
         </div>
       </aside>
       <main class="content">
+        <p id="net-banner" class="banner warn" role="status" hidden>
+          Mất kết nối mạng. Dữ liệu đang xem vẫn giữ nguyên; hãy thử lại thao tác khi có mạng.
+        </p>
         <div id="view" tabindex="-1"></div>
         <div id="content-status-slot"></div>
       </main>
