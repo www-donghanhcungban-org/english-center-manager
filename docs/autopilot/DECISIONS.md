@@ -149,3 +149,10 @@
 - Chọn: Thay "2027-01-28" bang vnDayAgo(65) — mot offset chua dung o file nay, loai bo hoan toan ngay lich co dinh
 - Lý do (tiêu chí chất lượng cuối): (1) dung va an toan: xoa han nguon va cham thay vi chi ne mot lan — moi offset vnDayAgo trong file deu khac nhau (40,41,42,43,49,50,55,65,60,-30,-1,0) nen khong con ca nao phu thuoc lich that; reviewer PR so 13 (lock A-001) xac dinh day la bom hen gio tai hien duoc (tinh ra it nhat 4 ngay cu the se do) (3) sua re hon nhieu so voi sau khi khoa (amend can reviewer doc lap + D-NNN moi moi lan)
 - Đường lùi: Neu muon test mot ngay lich cu the that su (khong phai quan he tuong doi), phai tach tenant rieng cho ca do de khong chia se trang thai khoa ngay voi cac ca vnDayAgo khac
+
+### D-022 · 2026-12-07T08:07:41+00:00 · PR #13: reviewer doc lap da bao blocking vi 2 phat hien 🟠 (bom hen gio ngay co dinh trong S-008, va cau chu D-020 khong chinh xac ve pham vi khoa). Da sua ca hai (D-021, sua loi D-020) truoc khi merge thay vi de no mo den cuoi pha — mo them mot luot sua (pr rethink) thay vi pr debt vi day la sua that, khong phai de treo?
+
+- Phương án: (1) Mo pr rethink (trong tran mac dinh max_rethink=1), push ban sua, de reviewer rang sach lai dung tai head moi · (2) Dung pr debt, ghi hai phat hien thanh dong mo trong AUDIT-STATUS.md du da sua trong code
+- Chọn: Mo pr rethink (trong tran mac dinh max_rethink=1), push ban sua, de reviewer rang sach lai dung tai head moi
+- Lý do (tiêu chí chất lượng cuối): (1) dung va an toan: pr debt doi hoi dong mo cho 🟠/🟢 ngay ca khi da sua, nghich voi thuc te da sua that trong code — rethink phan anh dung: sua that thi review lai cho sach, khong phai ghi no gia (2) van trong tran mac dinh (chua dung lan rethink nao cho PR nay) nen khong pha luat review-1-lan, chi dung dung cho muc dich cua no (3) ket qua cuoi minh bach hon: PR merge voi review sach thuc su, khong con no review treo cho mot PR da dong
+- Đường lùi: Neu rethink bi tu choi (vd het tran that su), quay lai pr debt va ghi hai dong mo trong AUDIT-STATUS.md tham chieu PR #13
