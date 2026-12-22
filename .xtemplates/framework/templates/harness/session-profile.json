@@ -9,7 +9,7 @@
  "name_pattern": "{repo} — {branch}",
  "settings": {
   "env": {"CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"},
-  "forbid_keys": ["defaultMode"],
+  "forbid_keys": ["defaultMode", "disableAllHooks"],
   "forbid_env": ["CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"],
   "required_hooks": ["SessionStart", "PreToolUse", "Stop", "PreCompact"]
  },
@@ -21,7 +21,7 @@
   "Mỗi lát một PR nháp; chỉ PR số nhỏ nhất đang mở được ready (LOOP-STOP-031).",
   "Chờ CI hoặc merge là lúc làm lát độc lập kế (LOOP-DESIGN-029).",
   "Điểm quyết định chuyên môn tự duyệt và ghi loop decide (ADR-0008).",
-  "Còn việc tự làm được thì làm tiếp; chỉ dừng khi defer, block hoặc hết việc."
+  "Còn việc tự làm được thì làm tiếp; chỉ dừng khi defer, block hoặc hết việc (LOOP-STOP-021)."
  ],
  "accepted": []
 }
