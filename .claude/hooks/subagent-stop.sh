@@ -136,4 +136,10 @@ if msg.strip() and not EXIT_RE.search(msg):
         "(vd `python3 -m unittest … → exit 0`); chưa chạy được thì ghi rõ lý do và exit code của lần thử.")},
         ensure_ascii=False))
 ' 2>/dev/null
+# T-5506 (CE-06): tóm tắt tín hiệu tiến triển của lần chạy (mọi loại agent) vào sổ lát — chỉ quan sát, không in, không
+# đổi quyết định trên; `XT_PROGRESS_SIGNALS=off`, thiếu xt.py/xt_progress.py, lỗi → bỏ qua.
+. "$(dirname "$0")/_lib.sh"
+if [ "${XT_PROGRESS_SIGNALS:-observe}" != off ] && XT="$(xt_py)" && [ -f "$(dirname "$XT")/xt_progress.py" ]; then
+  printf '%s' "$payload" | py_run "$(dirname "$XT")/xt_progress.py" hook stop --project "$XT_ROOT" >/dev/null 2>&1
+fi
 exit 0
